@@ -1,6 +1,6 @@
 Testing Alt-Ergo's support for parsing smt-lib FPA literals.
 
-  $ alt-ergo -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (assert (not (or
   >     (= (_ +oo 8 24) (fp #b0 #b11111111 #b00000000000000000000000))
@@ -11,7 +11,7 @@ Testing Alt-Ergo's support for parsing smt-lib FPA literals.
   
   unsat
 
-  $ alt-ergo -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (assert (not (or
   >     (= (_ -oo 8 24) (fp #b1 #b11111111 #b00000000000000000000000))
@@ -22,7 +22,7 @@ Testing Alt-Ergo's support for parsing smt-lib FPA literals.
   
   unsat
 
-  $ alt-ergo -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (assert (not (or
   >     (= (_ +zero 8 24) (fp #b0 #b00000000 #b00000000000000000000000))
@@ -32,7 +32,7 @@ Testing Alt-Ergo's support for parsing smt-lib FPA literals.
   > EOF
   
   unsat
-  $ alt-ergo -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (assert (not (or
   >     (= (_ -zero 8 24) (fp #b1 #b00000000 #b00000000000000000000000))
@@ -42,14 +42,14 @@ Testing Alt-Ergo's support for parsing smt-lib FPA literals.
   > EOF
   
   unsat
-  $ alt-ergo -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (assert (not (= (_ NaN 8 24) (_ NaN 8 24))))
   > (check-sat)
   > EOF
   
   unsat
-  $ alt-ergo -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (assert (not (= (fp #b0 #b01111111 #b00000000000000000000000)
   >                ((_ to_fp 8 24) #b00111111100000000000000000000000))))
@@ -59,7 +59,7 @@ Testing Alt-Ergo's support for parsing smt-lib FPA literals.
   unsat
 
 Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (declare-const x (_ FloatingPoint 8 24))
   > (assert (fp.isPositive x))
@@ -69,7 +69,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (declare-const x (_ FloatingPoint 8 24))
   > (assert (fp.isNegative (fp.abs x)))
@@ -78,7 +78,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (declare-const x (_ FloatingPoint 8 24))
   > (declare-const y (_ FloatingPoint 8 24))
@@ -90,7 +90,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (declare-const x (_ FloatingPoint 8 24))
   > (declare-const y (_ FloatingPoint 8 24))
@@ -103,7 +103,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (declare-const x (_ FloatingPoint 8 24))
   > (declare-const y (_ FloatingPoint 8 24))
@@ -117,7 +117,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (assert (not (=
   >   (_ +oo 11 53)
@@ -132,7 +132,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-fun x () Float64)
   > (declare-fun y () Float64)
@@ -144,7 +144,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic QF_FP)
   > (declare-fun x () Float64)
   > (declare-fun y () Float64)
@@ -161,7 +161,7 @@ Testing Alt-Ergo's symbolic reasoning over smt-lib FPA symbols.
 An overflow of to_fp from a real gives the largest finite float with RTZ (and
 RTN/RTP towards zero), infinity otherwise.
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const r Real)
   > (assert (> r 10000000000000000000000000000000000000000.0))
@@ -171,7 +171,7 @@ RTN/RTP towards zero), infinity otherwise.
   
   unknown
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const r Real)
   > (assert (> r 10000000000000000000000000000000000000000.0))
@@ -181,7 +181,7 @@ RTN/RTP towards zero), infinity otherwise.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const r Real)
   > (assert (< r (- 10000000000000000000000000000000000000000.0)))
@@ -191,7 +191,7 @@ RTN/RTP towards zero), infinity otherwise.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const r Real)
   > (assert (> r 10000000000000000000000000000000000000000.0))
@@ -204,7 +204,7 @@ RTN/RTP towards zero), infinity otherwise.
 The largest finite value of Float(3,5) is 15.5, not an integer: RTP rounds -18
 to -15.5, so this is satisfiable and must not be unsat.
 
-  $ alt-ergo --steps-bound 1000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --steps-bound 1000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const r Real)
   > (assert (= r (- 18.0)))
@@ -214,7 +214,7 @@ to -15.5, so this is satisfiable and must not be unsat.
   
   unknown
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const r Real)
   > (assert (= r (- 18.0)))
@@ -226,7 +226,7 @@ to -15.5, so this is satisfiable and must not be unsat.
 
 Quantified FP problems.
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic UFFP)
   > (declare-fun f ((_ FloatingPoint 8 24)) (_ FloatingPoint 8 24))
   > (assert (forall ((x (_ FloatingPoint 8 24)))
@@ -237,7 +237,7 @@ Quantified FP problems.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic UFFPLRA)
   > (declare-fun g (Real) (_ FloatingPoint 8 24))
   > (assert (forall ((r Real)) (= (g r) ((_ to_fp 8 24) RNE r))))
@@ -247,7 +247,7 @@ Quantified FP problems.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic FP)
   > (assert (exists ((x (_ FloatingPoint 8 24))) (and (fp.isNaN x) (fp.isZero x))))
   > (check-sat)
@@ -258,7 +258,7 @@ Quantified FP problems.
 is_normal and is_subnormal are exclusive, one of the five properties always 
 holds, and definition by the real value.
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const x (_ FloatingPoint 8 24))
   > (assert (fp.isNormal x))
@@ -268,7 +268,7 @@ holds, and definition by the real value.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const x (_ FloatingPoint 8 24))
   > (assert (not (fp.isNaN x)))
@@ -281,7 +281,7 @@ holds, and definition by the real value.
   
   unsat
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (declare-const x (_ FloatingPoint 8 24))
   > (assert (fp.isSubnormal x))
@@ -294,7 +294,7 @@ holds, and definition by the real value.
 isNormal/isSubnormal of the smallest and largest literals in (2, 3), (3, 5), 
 Float16 and Float32
 
-  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 --enable-theory smt.float 2>/dev/null <<EOF
+  $ alt-ergo --reproducible-resource-limit 2000 -o smtlib2 2>/dev/null <<EOF
   > (set-logic ALL)
   > (define-fun cls () Bool (and
   >   (fp.isSubnormal (fp #b0 #b00 #b01)) 
