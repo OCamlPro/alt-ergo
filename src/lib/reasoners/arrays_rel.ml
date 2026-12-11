@@ -427,8 +427,8 @@ type t =
   { splits : (int * X.r * X.r * Conseqs.t) LX.Map.t;
     (* Map of the case splits [k = i] to their stamp, their indices [k] and [i]
        and their consequences if [k <> i]. The indices are kept because the
-       literal [k = i] is normalized (e.g. into a predicate if [i] is [true]).
-    *)
+       literal [k = i] is normalized (e.g. into a predicate if [i] is
+       [true]). *)
     order : LX.t Util.MI.t;
     (* Map of the stamps of the pending case splits to these case splits. *)
     next_stamp : int;
