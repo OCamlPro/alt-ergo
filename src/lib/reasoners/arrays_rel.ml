@@ -661,8 +661,8 @@ let process_dirty uf env (dom : Domain.t) =
 let split_indices lit =
   match LX.view lit with
   | A.Eq (k, i) -> Some (k, i)
-  | A.Pred (k, true) -> Some (k, X.top)
-  | A.Pred (k, false) -> Some (k, X.bot)
+  | A.Pred (k, true) -> Some (k, X.bot)
+  | A.Pred (k, false) -> Some (k, X.top)
   | _ -> None
 
 (* Decide the case splits [lits] whose indices are now equal or distinct. *)
