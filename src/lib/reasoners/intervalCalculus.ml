@@ -1736,7 +1736,7 @@ let preimage_ops_of env = function
           ex ))
       (float_params env prec exp mode)
   | Floor -> Some ({ eval = Q.floor; preimage = I.floor_preimage }, Ex.empty)
-  | Ceil -> Some ({ eval = Q.ceiling; preimage = I.ceil_preimage }, Ex.empty)
+  | Ceil -> Some ({ eval = Q.ceiling; preimage = I.ceiling_preimage }, Ex.empty)
 
 (* Narrows the interval of the argument [x] of each term [f(x)] to the preimage
    of the interval of the term ([i] instead of [x] if [x] is [real_of_int(i)]).

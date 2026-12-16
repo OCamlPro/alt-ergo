@@ -661,47 +661,35 @@ module Real = struct
          (float_preimage_ub ~prec ~exp mode)
          u
 
-  let fdiv v = Z.fdiv (Q.num v) (Q.den v)
+  (* As [floor(x)] and [ceiling(x)] are integers, a bound [v] on them is a bound
+     on [floor(v)] or [ceiling(v)]: [floor(x) >= v] iff [floor(x) >= ceiling(v)]
+     iff [x >= ceiling(v)], [floor(x) > v] iff [x >= floor(v) + 1], [floor(x) <=
+     v] iff [x < floor(v) + 1] and [floor(x) < v] iff [x < ceiling(v)]. *)
 
-  let cdiv v = Z.cdiv (Q.num v) (Q.den v)
+  (* The smallest [x] such that [floor(x) >= b]. *)
+  let floor_preimage_lb b = QAlgebraicType.(~$$(ceiling b))
 
-  (* As [floor(x)] and [ceil(x)] are integers, a bound [v] on them is a bound on
-     [floor(v)] or [ceil(v)]: [floor(x) >= v] iff [floor(x) >= ceil(v)] iff [x
-     >= ceil(v)], [floor(x) > v] iff [x >= floor(v) + 1], [floor(x) <= v] iff [x
-     < floor(v) + 1] and [floor(x) < v] iff [x < ceil(v)]. *)
-  let floor_preimage_lb (b : QAlgebraicType.t) : QAlgebraicType.t =
-    match b with
-    | Neg_infinite | Pos_infinite -> b
-    | Finite ((Lt | Eq), v) -> Finite (Eq, Q.of_bigint (cdiv v))
-    | Finite (Gt, v) -> Finite (Eq, Q.of_bigint (Z.succ (fdiv v)))
+  (* The largest [x] such that [floor(x) <= b]. *)
+  let floor_preimage_ub b = QAlgebraicType.(pred ~$$(floor b) + finite Q.one)
 
-  let floor_preimage_ub (b : QAlgebraicType.t) : QAlgebraicType.t =
-    match b with
-    | Neg_infinite | Pos_infinite -> b
-    | Finite ((Eq | Gt), v) -> Finite (Lt, Q.of_bigint (Z.succ (fdiv v)))
-    | Finite (Lt, v) -> Finite (Lt, Q.of_bigint (cdiv v))
+  (* [ceiling(x) >= v] iff [x > ceiling(v) - 1], [ceiling(x) > v] iff [x >
+     floor(v)], [ceiling(x) <= v] iff [x <= floor(v)] and [ceiling(x) < v] iff
+     [x <= ceiling(v) - 1]. *)
 
-  (* [ceil(x) >= v] iff [x > ceil(v) - 1], [ceil(x) > v] iff [x > floor(v)],
-     [ceil(x) <= v] iff [x <= floor(v)] and [ceil(x) < v] iff [x <= ceil(v) -
-     1]. *)
-  let ceil_preimage_lb (b : QAlgebraicType.t) : QAlgebraicType.t =
-    match b with
-    | Neg_infinite | Pos_infinite -> b
-    | Finite ((Lt | Eq), v) -> Finite (Gt, Q.of_bigint (Z.pred (cdiv v)))
-    | Finite (Gt, v) -> Finite (Gt, Q.of_bigint (fdiv v))
+  (* The smallest [x] such that [ceiling(x) >= b]. *)
+  let ceiling_preimage_lb b =
+    QAlgebraicType.(succ ~$$(ceiling b) + finite Q.minus_one)
 
-  let ceil_preimage_ub (b : QAlgebraicType.t) : QAlgebraicType.t =
-    match b with
-    | Neg_infinite | Pos_infinite -> b
-    | Finite ((Eq | Gt), v) -> Finite (Eq, Q.of_bigint (fdiv v))
-    | Finite (Lt, v) -> Finite (Eq, Q.of_bigint (Z.pred (cdiv v)))
+  (* The largest [x] such that [ceiling(x) <= b]. *)
+  let ceiling_preimage_ub b = QAlgebraicType.(~$$(floor b))
 
   let floor_preimage u =
     of_set_checked
     @@ approx_map_inc_to_set floor_preimage_lb floor_preimage_ub u
 
-  let ceil_preimage u =
-    of_set_checked @@ approx_map_inc_to_set ceil_preimage_lb ceil_preimage_ub u
+  let ceiling_preimage u =
+    of_set_checked
+    @@ approx_map_inc_to_set ceiling_preimage_lb ceiling_preimage_ub u
 end
 
 module Int = struct
@@ -1089,9 +1077,9 @@ module Legacy = struct
     | Real u -> of_real @@ check @@ Real.floor_preimage u
     | Int _ -> assert false
 
-  let ceil_preimage u =
+  let ceiling_preimage u =
     match coerce Ty.Treal u with
-    | Real u -> of_real @@ check @@ Real.ceil_preimage u
+    | Real u -> of_real @@ check @@ Real.ceiling_preimage u
     | Int _ -> assert false
 
   let contains u v =

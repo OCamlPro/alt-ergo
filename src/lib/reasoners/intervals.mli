@@ -61,8 +61,9 @@ module Real : sig
   (** [floor_preimage u] is the set of the [x] such that [floor(x)] is in [u].
   *)
 
-  val ceil_preimage : t -> (t, Explanation.t) kind
-  (** [ceil_preimage u] is the set of the [x] such that [ceil(x)] is in [u]. *)
+  val ceiling_preimage : t -> (t, Explanation.t) kind
+  (** [ceiling_preimage u] is the set of the [x] such that [ceiling(x)] is in
+      [u]. *)
 end
 
 (** Union-of-intervals over integers. *)
@@ -180,8 +181,8 @@ module Legacy : sig
 
       @raise NotConsistent if the preimage is empty. *)
 
-  val ceil_preimage : t -> t
-  (** See {!Real.ceil_preimage}. The result is a real interval.
+  val ceiling_preimage : t -> t
+  (** See {!Real.ceiling_preimage}. The result is a real interval.
 
       @raise NotConsistent if the preimage is empty. *)
 
