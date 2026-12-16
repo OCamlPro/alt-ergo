@@ -946,7 +946,7 @@ and update_monome are_eq expl use_x env x =
           let env, ib = init_alien are_eq expl pb npb use_x env in
           let ib = I.add_explanation ib eb in
           (* take repr into account*)
-          let ia, ib =
+          let i =
             match cannot_be_equal_to_zero env pb ib with
             | Entailed { ex; _ } when Q.equal ca cb && P.compare pa' pb' = 0
               -> (
@@ -961,25 +961,24 @@ and update_monome are_eq expl use_x env x =
               let expl = Explanation.union ex expl in
               let r = Q.div da db in
               if (not (Ty.equal ty Ty.Tint)) || Q.is_int r
-              then I.point da ty expl, I.point db ty expl
+              then I.point r ty expl
               else
                 match sign_of_nonzero ib with
                 | Some (s, ex_s) ->
                   let q = if s > 0 then Q.floor r else Q.ceiling r in
-                  let expl = Explanation.union ex_s expl in
-                  I.point q ty expl, I.point Q.one ty expl
-                | None -> ia, ib)
+                  I.point q ty (Explanation.union ex_s expl)
+                | None -> I.div ia ib)
             | Entailed { ex; _ } -> begin
               match are_eq a b with
               | Th_util.Entailed { ex = ex_eq; _ } ->
                 let expl = Explanation.union ex expl in
                 let expl = Explanation.union ex_eq expl in
-                I.point Q.one ty expl, I.point Q.one ty expl
-              | Unknown -> ia, ib
+                I.point Q.one ty expl
+              | Unknown -> I.div ia ib
             end
-            | Unknown -> ia, ib
+            | Unknown -> I.div ia ib
           in
-          I.div ia ib, env
+          i, env
         | _ -> I.undefined ty, env
         end
       | _ -> I.undefined ty, env)
