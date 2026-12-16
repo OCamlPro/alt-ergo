@@ -665,31 +665,26 @@ module Real = struct
      on [floor(v)] or [ceiling(v)]: [floor(x) >= v] iff [floor(x) >= ceiling(v)]
      iff [x >= ceiling(v)], [floor(x) > v] iff [x >= floor(v) + 1], [floor(x) <=
      v] iff [x < floor(v) + 1] and [floor(x) < v] iff [x < ceiling(v)]. *)
-
-  (* The smallest [x] such that [floor(x) >= b]. *)
-  let floor_preimage_lb b = QAlgebraicType.(~$$(ceiling b))
-
-  (* The largest [x] such that [floor(x) <= b]. *)
-  let floor_preimage_ub b = QAlgebraicType.(pred ~$$(floor b) + finite Q.one)
+  let floor_preimage u =
+    of_set_checked
+    @@ approx_map_inc_to_set
+         (* The smallest [x] such that [floor(x) >= b]. *)
+         (fun b -> QAlgebraicType.(~$$(ceiling b)))
+         (* The largest [x] such that [floor(x) <= b]. *)
+         (fun b -> QAlgebraicType.(pred ~$$(floor b) + finite Q.one))
+         u
 
   (* [ceiling(x) >= v] iff [x > ceiling(v) - 1], [ceiling(x) > v] iff [x >
      floor(v)], [ceiling(x) <= v] iff [x <= floor(v)] and [ceiling(x) < v] iff
      [x <= ceiling(v) - 1]. *)
-
-  (* The smallest [x] such that [ceiling(x) >= b]. *)
-  let ceiling_preimage_lb b =
-    QAlgebraicType.(succ ~$$(ceiling b) + finite Q.minus_one)
-
-  (* The largest [x] such that [ceiling(x) <= b]. *)
-  let ceiling_preimage_ub b = QAlgebraicType.(~$$(floor b))
-
-  let floor_preimage u =
-    of_set_checked
-    @@ approx_map_inc_to_set floor_preimage_lb floor_preimage_ub u
-
   let ceiling_preimage u =
     of_set_checked
-    @@ approx_map_inc_to_set ceiling_preimage_lb ceiling_preimage_ub u
+    @@ approx_map_inc_to_set
+         (* The smallest [x] such that [ceiling(x) >= b]. *)
+         (fun b -> QAlgebraicType.(succ ~$$(ceiling b) + finite Q.minus_one))
+         (* The largest [x] such that [ceiling(x) <= b]. *)
+         (fun b -> QAlgebraicType.(~$$(floor b)))
+         u
 end
 
 module Int = struct
