@@ -230,7 +230,7 @@ let inject_ae_to_smt2 id =
   end
   | id -> id
 
-let ae_fpa_builtins =
+let ae_native_builtins =
   let ( ->. ) args ret = args, ret in
   let dterm name f =
     DStd.Id.Map.add { name = DStd.Name.simple name; ns = Term } @@ fun env s ->
@@ -336,7 +336,7 @@ let ae_fpa_builtins =
       search_id new_id
     | Builtin _ -> `Not_found
 
-let smt_fpa_builtins =
+let smtlib_extension_builtins =
   let term_app env s f =
     Dl.Typer.T.builtin_term
     @@ Dolmen_type.Base.term_app2 (module Dl.Typer.T) env s f
@@ -381,10 +381,9 @@ let smt_fpa_builtins =
     | Id { ns = Term; name = Simple "int.pow2" } ->
       Dl.Typer.T.builtin_term
       @@ Dolmen_type.Base.term_app_cst (module Dl.Typer.T) env int_pow2_cst
-    (* Constant arrays: [((as ae.const (Array I E)) v)]. Dolmen only accepts
-       [((as const (Array I E)) v)] in models, we accept them in scripts under
-       the [ae.const] name. *)
-    | Id { ns = Term; name = Simple "ae.const" } ->
+    (* Constant arrays: [((as const (Array I E)) v)]. Dolmen only accepts them
+       in models, we also accept them in scripts. *)
+    | Id { ns = Term; name = Simple "const" } ->
       Dl.Typer.T.builtin_term (fun ast args ->
           let index_ty =
             Dl.Typer.T.wildcard env (Added_type_argument (ast, 0)) Any_in_scope
@@ -434,10 +433,10 @@ let smt_tag_builtins =
 let builtins =
  fun _st (lang : Dolmen_loop.Typer_intf.lang) ->
   match lang with
-  | `Logic Alt_ergo -> ae_fpa_builtins
+  | `Logic Alt_ergo -> ae_native_builtins
   | `Logic (Smtlib2 _) -> (
     fun env s ->
-      match smt_fpa_builtins env s with
+      match smtlib_extension_builtins env s with
       | `Not_found -> smt_tag_builtins env s
       | r -> r)
   | _ -> fun _ _ -> `Not_found
