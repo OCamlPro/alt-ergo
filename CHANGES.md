@@ -7,6 +7,12 @@
 
 ### SMT-LIB support
 
+ - Support polymorphism using SMT-LIB 2.7 syntax (#1481)
+
+ - Support the bit-vector operators from SMT-LIB 2.7 `int_to_bv`,
+   `ubv_to_int`, `sbv_to_int`, `bvuaddo`, `bvsaddo`, `bvnego`, `bvusubo`,
+   `bvssubo`, `bvsdivo`, `bvumulo`, `bvsmulo` (#1460, #1459).
+
  - Support parsing and reasoning over most SMT-LIB FPA Theory symbols (except
    fp.rem, fp.to_fp, and bv/fp conversion operations), usable with
    `--enable-theory smt.float`. The semantics of the FPA Theory symbols are
@@ -72,6 +78,9 @@
 
  - Correctly parse `:named` attribute in SMT-LIB inputs (#1424)
 
+ - Model generation is automatically enabled when using optimisation features
+   (#1486)
+
 ### Reasoning
 
  - Improved reasoning for `distinct` literals (#1380, #1411, #1410, #1412)
@@ -79,6 +88,13 @@
  - Improve performance of congruence closure (#1414)
 
  - Improved reasoning for `pow` and multiplication (#1379)
+
+ - Optimized theory of arrays (#1433, #1434, #1436, #1437, #1442, #1471)
+
+ - Fix evaluation of 0 to a negative power (#1499)
+
+ - Fix a specific reasoning step where computer division was assumed instead of
+   euclidean division (#1498)
 
 ### Model generation
 
@@ -108,6 +124,10 @@
  - Prevent potential infinite loop without step increase (#1316)
 
  - Fix crashes on `float32d` / `float64d` with symbolic rounding parameters (#1376)
+
+### Optimisation
+
+ - Fixed various bugs related to optimisation (#1490, #1488)
 
 ### Internal/library changes
 
@@ -154,6 +174,10 @@
 
  - Replace the `use` module with `congr`, and the `-d use` flag with `-d congr`
    (#1249)
+
+## v2.6.5
+
+ - Fix a soundness bug with the division of `0` by `0` (#1461, #1473)
 
 ## v2.6.4
 
