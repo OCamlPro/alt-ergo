@@ -45,7 +45,7 @@ between integers and bit-vectors are supported.
 
 ### The SMT-LIB FloatingPoint theory
 
-Alt-Ergo supports the full `FloatingPoint` theory. It is axiomatized in the
+Alt-Ergo partially supports the `FloatingPoint` theory, axiomatized in the
 prelude `smt-lib-fpa.ae`, available through the separate opam package
 `alt-ergo-smt-float-plugin`:
 
@@ -56,31 +56,31 @@ $ opam install alt-ergo-smt-float-plugin
 The prelude is loaded automatically the first time a problem uses
 symbols from the `FloatingPoint` theory.
 
+The following are not supported yet:
+ - `fp.rem` and the conversions with a rounding mode to another
+   floating-point format or between floating-point numbers and bit-vectors
+   (`to_fp`, `to_fp_unsigned`, `fp.to_sbv` and `fp.to_ubv`): they are treated
+   as uninterpreted symbols.
+ - model generation for floating-point values.
+
 #### Examples
 
 Input:
 
 ```smt-lib
-(set-option :produce-models true)
 (set-logic QF_FP)
 (declare-const x Float32)
 (declare-const y Float32)
 (assert (fp.lt x y))
 (assert (fp.isNegative y))
-(assert (not (fp.isZero x)))
+(assert (fp.isPositive x))
 (check-sat)
-(get-model)
 ```
 
 Output:
 
 ```smt-lib
-unknown
-(
-  (define-fun x () (_ FloatingPoint 8 24) (_ -oo 8 24))
-  (define-fun y () (_ FloatingPoint 8 24)
-   (fp #b1 #b01111111 #b00000000000000000000000))
-)
+unsat
 ```
 
 ### Rounding real numbers
