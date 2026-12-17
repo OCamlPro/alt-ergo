@@ -1,0 +1,9 @@
+
+unknown
+(
+  (define-fun a () (Array Int Int) (store ((as const (Array Int Int)) 3) 0 1))
+  (define-fun c () (Array Int Int)
+   (store ((as const (Array Int Int)) 2) 0 1))
+  (define-fun f ((arg_0 (Array Int Int))) Int
+   (ite (= arg_0 (store ((as const (Array Int Int)) 3) 0 1)) 1 0))
+)

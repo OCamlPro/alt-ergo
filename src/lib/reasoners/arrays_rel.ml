@@ -980,16 +980,6 @@ let assume env uf la =
 
 let two = Numbers.Q.from_int 2
 
-(* Split on the most recent case split [k = i] and try [k <> i] first: this
-   branch propagates the values. *)
-let case_split env _uf ~for_model:_ =
-  match Util.MI.max_binding_opt env.order with
-  | Some (_, lit) ->
-    let lit = LX.neg lit in
-    Log.debug (fun k -> k "case split@ %a" LX.print lit);
-    [LX.view lit, true, Th_util.CS (Th_util.Th_arrays, two)]
-  | None -> []
-
 let optimizing_objective _env _uf _o = None
 
 let query _ _ _ = Th_util.Unknown
@@ -1060,54 +1050,151 @@ let rec array_base_ty = function
   | ty -> ty
 
 (* A model value of type [ty], chosen by the theories, distinct from the values
-   of [distincts], or [None] if there is none. *)
+   of [distincts] if possible. *)
 let fresh ty distincts =
   let ds = List.filter (fun t -> Ty.equal (E.type_info t) ty) distincts in
-  let r, _ = X.make (E.fresh_name ty) in
-  match X.assign_value r (List.map (fun t -> fst (X.make t)) ds) [] with
-  | Some (s, _) when E.is_model_term s && not (List.exists (E.equal s) ds) ->
-    Some s
+  let assign ds =
+    let r, _ = X.make (E.fresh_name ty) in
+    match X.assign_value r (List.map (fun t -> fst (X.make t)) ds) [] with
+    | Some (s, _) when E.is_model_term s && not (List.exists (E.equal s) ds) ->
+      Some s
+    | _ -> None
+  in
+  match assign ds with
+  | Some s -> s
+  | None -> ( match assign [] with Some s -> s | None -> E.mk_abstract ty)
+
+(* The model term of the class of [r], if it has one. *)
+let model_term uf r =
+  let r, _ = Uf.find_r uf r in
+  match X.to_model_term r with
+  | Some _ as t -> t
+  | None ->
+    E.Set.fold
+      (fun t acc ->
+        match acc with None when E.is_model_term t -> Some t | _ -> acc)
+      (Uf.rclass_of uf r) None
+
+(* The value [d] of the constant array [(const d)] at the bottom of the model
+   value [t] of an array (see [model_value]). *)
+let rec default_of t =
+  match E.term_view t with
+  | { f = Op Store; xs = [a; _; _]; _ } -> default_of a
+  | { f = Op Const_array; xs = [d]; _ } -> Some d
   | _ -> None
 
-(* [model_defaults uf value arrays] maps [arrays] to their model value at their
-   unknown indices. Connected arrays get the same value. This value is their
-   constant if they have one, and a new value otherwise. *)
-let model_defaults uf value arrays =
-  let dom = get_domain uf in
-  let add_default ((defaults, used) as acc) r =
-    let r, _ = Uf.find_r uf r in
-    match X.type_info r with
-    | Ty.Tfarray (_, ty) when not (X.Map.mem r defaults) ->
-      let comp = X.Set.elements (Domain.connected r dom) in
-      let d, used =
-        match List.find_map (fun a -> X.Map.find_opt a dom.consts) comp with
-        | Some (c, _) -> Some (value c), used
-        | None -> (
-          let stored =
-            List.fold_left
-              (fun acc a ->
-                X.Map.fold
-                  (fun _ (v, _) acc -> value v :: acc)
-                  (Domain.values_of a dom) acc)
-              [] comp
-          in
-          let consts =
-            X.Map.fold (fun _ (c, _) acc -> value c :: acc) dom.consts []
-          in
-          match fresh (array_base_ty ty) (stored @ consts @ used) with
-          | Some s -> Some (array_const_value ty s), s :: used
-          | None -> None, used)
-      in
-      let defaults =
-        match d with
-        | Some d -> List.fold_left (fun m a -> X.Map.add a d m) defaults comp
-        | None -> defaults
-      in
-      defaults, used
-    | _ -> acc
+(* The base value of the innermost arrays of the value [t] at their unknown
+   indices, [t] itself if it is not an array, or [None] if it is unknown. *)
+let rec base_value t =
+  match E.term_view t with
+  | { f = Op Store; xs = [a; _; _]; _ } -> base_value a
+  | { f = Op Const_array; xs = [d]; _ } -> base_value d
+  | { ty = Ty.Tfarray _; _ } -> None
+  | _ -> Some t
+
+(* [Some (d, values)] such that the model value of [a] is [(store ... (const d)
+   k v ...)] for [(k, v)] in [values], or [None] if these model values are not
+   known yet. Connected arrays share [d] so that they agree outside of their
+   edges: it is their constant, the [d] of one with a model value, or a new
+   value distinct from the [values] and [defaults]. *)
+let model_value uf (dom : Domain.t) defaults a ty =
+  let ( let* ) = Option.bind in
+  let elt = match ty with Ty.Tfarray (_, elt) -> elt | _ -> assert false in
+  let* values =
+    X.Map.fold
+      (fun k (v, _) acc ->
+        let* acc = acc in
+        let* k = model_term uf k in
+        let* v = model_term uf v in
+        Some ((k, v) :: acc))
+      (Domain.values_of a dom) (Some [])
   in
-  let defaults, _ = List.fold_left add_default (X.Map.empty, []) arrays in
-  fun r -> X.Map.find_opt (fst (Uf.find_r uf r)) defaults
+  let comp = X.Set.elements (Domain.connected a dom) in
+  let* d =
+    match List.find_map (fun b -> X.Map.find_opt b dom.consts) comp with
+    | Some (c, _) -> model_term uf c
+    | None -> (
+      match
+        List.find_map (fun b -> Option.bind (model_term uf b) default_of) comp
+      with
+      | Some _ as d -> d
+      | None ->
+        let stored =
+          List.fold_left
+            (fun acc b ->
+              X.Map.fold
+                (fun _ (v, _) acc ->
+                  match Option.bind (model_term uf v) base_value with
+                  | Some v -> v :: acc
+                  | None -> acc)
+                (Domain.values_of b dom) acc)
+            [] comp
+        in
+        Some
+          (array_const_value elt
+             (fresh (array_base_ty elt) (stored @ defaults))))
+  in
+  Some (d, values)
+
+(* The array [base] updated with the values [(k, v)] that differ from [d]. *)
+let stores base d values =
+  List.fold_left
+    (fun t (k, v) ->
+      match d with Some d when E.equal v d -> t | _ -> E.ArraysEx.store t k v)
+    base values
+
+(* [a = t] for an array [a] without model value and its model value [t], where
+   [(const d)] is replaced by a fresh abstract value if [a <> t] holds. *)
+let model_split uf =
+  let dom = get_domain uf in
+  let arrays, defaults =
+    Uf.fold_classes
+      (fun r _ ((arrays, defaults) as acc) ->
+        match X.type_info r with
+        | Ty.Tfarray _ as ty -> (
+          match model_term uf r with
+          | Some t -> (
+            match base_value t with
+            | Some d -> arrays, d :: defaults
+            | None -> acc)
+          | None -> (r, ty) :: arrays, defaults)
+        | _ -> acc)
+      uf ([], [])
+  in
+  List.find_map
+    (fun (a, ty) ->
+      Option.map
+        (fun (d, values) ->
+          let t = stores (E.ArraysEx.const ty d) (Some d) values in
+          let refuted =
+            Uf.mem uf t
+            &&
+            match Uf.are_distinct_r uf a (fst (Uf.find uf t)) with
+            | Entailed _ -> true
+            | Unknown -> false
+          in
+          let t =
+            if refuted then stores (E.mk_abstract ty) None values else t
+          in
+          LX.mk_eq a (fst (X.make t)))
+        (model_value uf dom defaults a ty))
+    arrays
+
+(* Split on the most recent [k = i], trying [k <> i] first as it propagates the
+   values. Then, for models, give an array its model value. *)
+let case_split env uf ~for_model =
+  match Util.MI.max_binding_opt env.order with
+  | Some (_, lit) ->
+    let lit = LX.neg lit in
+    Log.debug (fun k -> k "case split@ %a" LX.print lit);
+    [LX.view lit, true, Th_util.CS (Th_util.Th_arrays, two)]
+  | None when for_model -> (
+    match model_split uf with
+    | Some lit ->
+      Log.debug (fun k -> k "model value@ %a" LX.print lit);
+      [LX.view lit, true, Th_util.CS (Th_util.Th_arrays, Numbers.Q.one)]
+    | None -> [])
+  | None -> []
 
 let new_terms env = env.new_terms
 

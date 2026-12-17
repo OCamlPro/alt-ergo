@@ -1,0 +1,12 @@
+
+unknown
+(
+  (define-fun i () Int 1)
+  (define-fun j () Int 0)
+  (define-fun a () (Array Int Int)
+   (store ((as const (Array Int Int)) 10) 5 9))
+  (define-fun b () (Array Int Int)
+   (store (store ((as const (Array Int Int)) 10) 5 9) 1 1))
+  (define-fun c () (Array Int Int)
+   (store (store (store ((as const (Array Int Int)) 10) 0 2) 5 9) 1 1))
+)

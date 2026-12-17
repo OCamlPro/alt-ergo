@@ -215,6 +215,8 @@ let terms_of_distinct env l =
     distrib lt
   | _ -> assert false
 
+let fold_classes f env acc = MapX.fold f env.classes acc
+
 let cl_extract env =
   if Options.get_bottom_classes ()
   then
@@ -706,13 +708,13 @@ module Env = struct
             end
             else if X.equal g2 gx
             then (* compose *)
-              begin
+            begin
               Debug.compose p v g d;
               let ex = Ex.union ex_d2 (Ex.union dep_rl dep) in
               { env with ac_rs = RS.add_rule (g, d2, ex) env.ac_rs }
             end
             else (* collapse *)
-              begin
+            begin
               Debug.collapse g2 d2;
               let ex = Ex.union (Ex.union ex_g2 ex_d2) (Ex.union dep_rl dep) in
               Queue.push (g2, d2, ex) eqs;
@@ -1128,11 +1130,21 @@ let model_repr_of_term t env mrepr =
       match X.to_model_term rep with
       | Some v -> v, ME.add t v mrepr
       | None -> (
-        (* The representative can be an uninterpreted name whose class contains
-           a model term (e.g. a constant array): [X.assign_value] does not
-           assign a value to such classes. *)
-        let cl = try MapX.find rep env.classes with Not_found -> SE.empty in
-        match SE.find_first_opt E.is_model_term cl with
+        (* Replace the leaves of [rep] by the model terms of their classes (e.g.
+           array values, see [Arrays_rel.case_split]). [E.is_model_term] is not
+           monotonic, hence no [SE.find_first_opt]. *)
+        let rep =
+          List.fold_left
+            (fun acc l ->
+              let cl =
+                try MapX.find l env.classes with Not_found -> SE.empty
+              in
+              match List.find_opt E.is_model_term (SE.elements cl) with
+              | Some v -> X.subst l (fst (X.make v)) acc
+              | None -> acc)
+            rep (X.leaves rep)
+        in
+        match X.to_model_term rep with
         | Some v -> v, ME.add t v mrepr
         | None ->
           (* [X.to_model_term] cannot fail on constant semantic values. *)
@@ -1234,17 +1246,8 @@ let compute_concrete_model_of_val cache =
           store_array_select a i ret_rep;
           mdl, mrepr
         | _ -> acc
-      end
+        end
       | Sy.Name { hs = id; _ }, _, _ ->
-        (* The arrays without selects also get a value. *)
-        List.iter
-          (fun r ->
-            match E.term_view r with
-            | { f = Sy.Name _; ty = Ty.Tfarray _; _ } ->
-              if not (E.Tbl.mem cache.array_selects r)
-              then E.Tbl.add cache.array_selects r (E.Tbl.create 1)
-            | _ -> ())
-          (ret_rep :: arg_vals);
         ModelMap.(add (id, arg_tys, ty) arg_vals ret_rep mdl), mrepr
       | _ ->
         Printer.print_err
@@ -1254,7 +1257,7 @@ let compute_concrete_model_of_val cache =
 
 let extract_concrete_model cache =
   let compute_concrete_model_of_val = compute_concrete_model_of_val cache in
-  fun ~prop_model ~defaults ~array_defaults env ->
+  fun ~prop_model ~defaults env ->
     let terms, suspicious = terms env in
     let model, mrepr =
       List.fold_left
@@ -1269,19 +1272,6 @@ let extract_concrete_model cache =
         (fun t _mk acc -> compute_concrete_model_of_val env t acc)
         terms (model, mrepr)
     in
-    let default =
-      let value r =
-        let r, _ = Env.find_or_normal_form env r in
-        fst (model_repr_of_term (SE.choose (MapX.find r env.classes)) env mrepr)
-      in
-      E.Tbl.fold
-        (fun t _ acc ->
-          match Env.lookup_by_t t env with
-          | r, _ -> r :: acc
-          | exception Not_found -> acc)
-        cache.array_selects []
-      |> array_defaults value
-    in
     let model =
       E.Tbl.fold
         (fun t vals mdl ->
@@ -1289,15 +1279,10 @@ let extract_concrete_model cache =
              prevent any capture. *)
           assert (E.is_model_term t);
           let ty = Expr.type_info t in
-          let base =
-            match default (fst (Env.lookup_by_t t env)) with
-            | Some d -> E.ArraysEx.const ty d
-            | None | (exception Not_found) -> t
-          in
           let arr_val =
             E.Tbl.fold
               (fun i v arr_val -> Expr.ArraysEx.store arr_val i v)
-              vals base
+              vals t
           in
           let id, is_user =
             let Expr.{ f; _ } = Expr.term_view t in
@@ -1327,7 +1312,6 @@ let extract_concrete_model cache =
     in
     { Models.propositional = prop_model; model; term_values = mrepr }
 
-let extract_concrete_model ~prop_model ~defaults ~array_defaults =
+let extract_concrete_model ~prop_model ~defaults =
   let cache : cache = { array_selects = E.Tbl.create 17 } in
-  fun env ->
-    extract_concrete_model cache ~prop_model ~defaults ~array_defaults env
+  fun env -> extract_concrete_model cache ~prop_model ~defaults env

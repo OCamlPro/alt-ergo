@@ -654,6 +654,24 @@ module Main : S = struct
       (* TODO: Try to not to modify uf in the future. It's currently done only
          to add fresh terms in UF to avoid loops. *)
       l, { env with uf }
+    | _ when for_model ->
+      (* The model values chosen by the relations can be new terms (e.g. the
+         constant arrays of [Arrays_rel]), that are added to [uf] as in
+         [Uf.assign_next]. *)
+      let add_new uf r =
+        match X.term_extract r with
+        | Some t, _ when not (Uf.mem uf t) -> fst (Uf.add uf t)
+        | _ -> uf
+      in
+      let uf =
+        List.fold_left
+          (fun uf (a, _, _) ->
+            match a with
+            | Xliteral.Eq (r1, r2) -> add_new (add_new uf r1) r2
+            | _ -> uf)
+          env.uf cs
+      in
+      cs, { env with uf }
     | _ -> cs, env
 
   let optimizing_objective env o =
@@ -703,7 +721,5 @@ module Main : S = struct
     Uf.term_repr env.uf t
 
   let extract_concrete_model ~prop_model ~defaults env =
-    Uf.extract_concrete_model ~prop_model ~defaults
-      ~array_defaults:(Arrays_rel.model_defaults env.uf)
-      env.uf
+    Uf.extract_concrete_model ~prop_model ~defaults env.uf
 end
