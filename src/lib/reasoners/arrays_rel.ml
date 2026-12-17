@@ -424,9 +424,11 @@ end)
    pending case split does not change its position, but a case split that is
    removed and created again gets a new position. *)
 type t =
-  { splits : (int * Conseqs.t) LX.Map.t;
-    (* Map of the case splits [k = i] to their stamp and their consequences if
-       [k <> i]. *)
+  { splits : (int * X.r * X.r * Conseqs.t) LX.Map.t;
+    (* Map of the case splits [k = i] to their stamp, their indices [k] and [i]
+       and their consequences if [k <> i]. The indices are kept because the
+       literal [k = i] is normalized (e.g. into a predicate if [i] is
+       [true]). *)
     order : LX.t Util.MI.t;
     (* Map of the stamps of the pending case splits to these case splits. *)
     next_stamp : int;
@@ -483,14 +485,16 @@ let update_split_locs f r locs =
 let add_split env (dom : Domain.t) k i conseq =
   let lit = LX.mk_eq k i in
   match LX.Map.find lit env.splits with
-  | n, ps ->
-    ( { env with splits = LX.Map.add lit (n, Conseqs.add conseq ps) env.splits },
+  | n, k, i, ps ->
+    ( { env with
+        splits = LX.Map.add lit (n, k, i, Conseqs.add conseq ps) env.splits
+      },
       dom )
   | exception Not_found ->
     let n = env.next_stamp in
     let add = update_split_locs (LX.Set.add lit) in
     ( { env with
-        splits = LX.Map.add lit (n, Conseqs.singleton conseq) env.splits;
+        splits = LX.Map.add lit (n, k, i, Conseqs.singleton conseq) env.splits;
         order = Util.MI.add n lit env.order;
         next_stamp = n + 1
       },
@@ -499,7 +503,7 @@ let add_split env (dom : Domain.t) k i conseq =
 (* Remove the case split [k = i], which is decided. *)
 let remove_split uf env (dom : Domain.t) lit k i =
   let remove r = update_split_locs (LX.Set.remove lit) (fst (Uf.find_r uf r)) in
-  let n, _ = LX.Map.find lit env.splits in
+  let n, _, _, _ = LX.Map.find lit env.splits in
   ( { env with
       splits = LX.Map.remove lit env.splits;
       order = Util.MI.remove n env.order
@@ -661,9 +665,9 @@ let resolve_splits uf env dom lits =
     (LX.Set.fold
        (fun lit ((env, dom, todo) as acc) ->
          Steps.incr Steps.Arrays;
-         match LX.Map.find lit env.splits, LX.view lit with
+         match LX.Map.find lit env.splits with
          | exception Not_found -> acc
-         | (_, ps), A.Eq (k, i) -> (
+         | _, k, i, ps -> (
            if same_class uf k i
            then
              let env, dom = remove_split uf env dom lit k i in
@@ -702,8 +706,7 @@ let resolve_splits uf env dom lits =
                        add_split env dom k' i' c)
                      ps (env, dom)
                  in
-                 env, dom, todo)
-         | _ -> acc)
+                 env, dom, todo))
        lits (env, dom, []))
 
 (* The case splits that may be decided by the literals of [la]. *)
