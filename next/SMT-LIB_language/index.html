@@ -51,7 +51,14 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">SMT-LIB language</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#bit-vectors">Bit-vectors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#floating-point-arithmetic">Floating-Point Arithmetic</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#examples">Examples</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-smt-lib-floatingpoint-theory">The SMT-LIB FloatingPoint theory</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#examples">Examples</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rounding-real-numbers">Rounding real numbers</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id4">Examples</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#other-extensions">Other extensions</a></li>
@@ -113,10 +120,12 @@ functional arrays with extensionality.</p></li>
 <li><p>The
 <a class="reference external" href="https://smt-lib.org/theories-FixedSizeBitVectors.shtml">FixedSizeBitVectors</a>
 theory of bit-vectors (since version 2.5.0).</p></li>
-<li><p>The <a class="reference external" href="https://smt-lib.org/theories-Ints.shtml">Ints</a> theory of integers<a class="footnote-reference brackets" href="#id3" id="id1" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a>.</p></li>
+<li><p>The <a class="reference external" href="https://smt-lib.org/theories-Ints.shtml">Ints</a> theory of integers<a class="footnote-reference brackets" href="#id5" id="id1" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a>.</p></li>
 <li><p>The <a class="reference external" href="https://smt-lib.org/theories-Reals.shtml">Reals</a> theory of real numbers.</p></li>
 <li><p>The <a class="reference external" href="https://smt-lib.org/theories-Reals_Ints.shtml">Reals_Ints</a> theory of
-real and integer numbers<a class="footnote-reference brackets" href="#id4" id="id2" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a>.</p></li>
+real and integer numbers<a class="footnote-reference brackets" href="#id6" id="id2" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a>.</p></li>
+<li><p>The <a class="reference external" href="https://smt-lib.org/theories-FloatingPoint.shtml">FloatingPoint</a> theory
+of IEEE 754 floating-point numbers<a class="footnote-reference brackets" href="#id7" id="id3" role="doc-noteref"><span class="fn-bracket">[</span>3<span class="fn-bracket">]</span></a>.</p></li>
 </ul>
 <section id="bit-vectors">
 <h2>Bit-vectors<a class="headerlink" href="#bit-vectors" title="Permalink to this heading"></a></h2>
@@ -127,8 +136,45 @@ between integers and bit-vectors are supported.</p>
 </section>
 <section id="floating-point-arithmetic">
 <h2>Floating-Point Arithmetic<a class="headerlink" href="#floating-point-arithmetic" title="Permalink to this heading"></a></h2>
-<p>Alt-Ergo does not currently support the <code class="docutils literal notranslate"><span class="pre">FloatingPoint</span></code> SMT-LIB theory.
-Instead, Alt-Ergo implements the second and third layers described in the paper
+<section id="the-smt-lib-floatingpoint-theory">
+<h3>The SMT-LIB FloatingPoint theory<a class="headerlink" href="#the-smt-lib-floatingpoint-theory" title="Permalink to this heading"></a></h3>
+<p>Alt-Ergo partially supports the <code class="docutils literal notranslate"><span class="pre">FloatingPoint</span></code> theory, axiomatized in the
+prelude <code class="docutils literal notranslate"><span class="pre">smt-lib-fpa.ae</span></code>, available through the separate opam package
+<code class="docutils literal notranslate"><span class="pre">alt-ergo-smt-float-plugin</span></code>:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>opam<span class="w"> </span>install<span class="w"> </span>alt-ergo-smt-float-plugin
+</pre></div>
+</div>
+<p>The prelude is loaded automatically the first time a problem uses
+symbols from the <code class="docutils literal notranslate"><span class="pre">FloatingPoint</span></code> theory.</p>
+<p>The following are not supported yet:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">fp.rem</span></code> and the conversions with a rounding mode to another
+floating-point format or between floating-point numbers and bit-vectors
+(<code class="docutils literal notranslate"><span class="pre">to_fp</span></code>, <code class="docutils literal notranslate"><span class="pre">to_fp_unsigned</span></code>, <code class="docutils literal notranslate"><span class="pre">fp.to_sbv</span></code> and <code class="docutils literal notranslate"><span class="pre">fp.to_ubv</span></code>): they are treated
+as uninterpreted symbols.</p></li>
+<li><p>model generation for floating-point values.</p></li>
+</ul>
+<section id="examples">
+<h4>Examples<a class="headerlink" href="#examples" title="Permalink to this heading"></a></h4>
+<p>Input:</p>
+<div class="highlight-smt-lib notranslate"><div class="highlight"><pre><span></span><span class="p">(</span><span class="k">set-logic</span> <span class="n">QF_FP</span><span class="p">)</span>
+<span class="p">(</span><span class="k">declare-const</span> <span class="n">x</span> <span class="kt">Float32</span><span class="p">)</span>
+<span class="p">(</span><span class="k">declare-const</span> <span class="n">y</span> <span class="kt">Float32</span><span class="p">)</span>
+<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="k k-Builtin">fp.lt</span> <span class="n">x</span> <span class="n">y</span><span class="p">))</span>
+<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="k k-Builtin">fp.isNegative</span> <span class="n">y</span><span class="p">))</span>
+<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="k k-Builtin">fp.isPositive</span> <span class="n">x</span><span class="p">))</span>
+<span class="p">(</span><span class="k">check-sat</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Output:</p>
+<div class="highlight-smt-lib notranslate"><div class="highlight"><pre><span></span><span class="n">unsat</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="rounding-real-numbers">
+<h3>Rounding real numbers<a class="headerlink" href="#rounding-real-numbers" title="Permalink to this heading"></a></h3>
+<p>Alt-Ergo also implements the second and third layers described in the paper
 “<a class="reference external" href="https://inria.hal.science/hal-01522770">A Three-tier Strategy for Reasoning about Floating-Point Numbers in
 SMT</a>” by Conchon et al.</p>
 <p>Alt-Ergo provides the rounding function described in the paper by making
@@ -157,15 +203,15 @@ floating point representations:</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">ae.float64</span></code> is a synonym for <code class="docutils literal notranslate"><span class="pre">(_</span> <span class="pre">ae.round</span> <span class="pre">53</span> <span class="pre">1074)</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ae.float128</span></code> is a synonym for <code class="docutils literal notranslate"><span class="pre">(_</span> <span class="pre">ae.round</span> <span class="pre">113</span> <span class="pre">16494)</span></code></p></li>
 </ul>
-<section id="examples">
-<h3>Examples<a class="headerlink" href="#examples" title="Permalink to this heading"></a></h3>
+<section id="id4">
+<h4>Examples<a class="headerlink" href="#id4" title="Permalink to this heading"></a></h4>
 <p>Input:</p>
 <div class="highlight-smt-lib notranslate"><div class="highlight"><pre><span></span><span class="p">(</span><span class="k">set-option</span> <span class="ss">:produce-models</span> <span class="no">true</span><span class="p">)</span>
 <span class="p">(</span><span class="k">set-logic</span> <span class="n">ALL</span><span class="p">)</span>
 <span class="p">(</span><span class="k">declare-const</span> <span class="n">|0.3f32|</span> <span class="kt">Real</span><span class="p">)</span>
-<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="n n-Operator">=</span> <span class="p">(</span><span class="k k-Builtin">ae.float32</span> <span class="n">RNE</span> <span class="mi">0</span><span class="n">.3</span><span class="p">)</span> <span class="n">|0.3f32|</span><span class="p">))</span>
+<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="n n-Operator">=</span> <span class="p">(</span><span class="k k-Builtin">ae.float32</span> <span class="no">RNE</span> <span class="mi">0</span><span class="n">.3</span><span class="p">)</span> <span class="n">|0.3f32|</span><span class="p">))</span>
 <span class="p">(</span><span class="k">declare-const</span> <span class="n">|0.3f16|</span> <span class="kt">Real</span><span class="p">)</span>
-<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="n n-Operator">=</span> <span class="p">(</span><span class="k k-Builtin">ae.float16</span> <span class="n">RNE</span> <span class="mi">0</span><span class="n">.3</span><span class="p">)</span> <span class="n">|0.3f16|</span><span class="p">))</span>
+<span class="p">(</span><span class="k">assert</span> <span class="p">(</span><span class="n n-Operator">=</span> <span class="p">(</span><span class="k k-Builtin">ae.float16</span> <span class="no">RNE</span> <span class="mi">0</span><span class="n">.3</span><span class="p">)</span> <span class="n">|0.3f16|</span><span class="p">))</span>
 <span class="p">(</span><span class="k">check-sat</span><span class="p">)</span>
 <span class="p">(</span><span class="k">get-model</span><span class="p">)</span>
 </pre></div>
@@ -180,6 +226,7 @@ floating point representations:</p>
 </div>
 </section>
 </section>
+</section>
 <section id="other-extensions">
 <h2>Other extensions<a class="headerlink" href="#other-extensions" title="Permalink to this heading"></a></h2>
 <p>The following additional built-ins are provided by Alt-Ergo:</p>
@@ -192,14 +239,19 @@ floating point representations:</p>
 </ul>
 <hr class="footnotes docutils" />
 <aside class="footnote-list brackets">
-<aside class="footnote brackets" id="id3" role="doc-footnote">
+<aside class="footnote brackets" id="id5" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">1</a><span class="fn-bracket">]</span></span>
 <p>The <code class="docutils literal notranslate"><span class="pre">abs</span></code> primitive is incomplete without the flag <code class="docutils literal notranslate"><span class="pre">--enable-theories</span> <span class="pre">ria</span></code>.</p>
 </aside>
-<aside class="footnote brackets" id="id4" role="doc-footnote">
+<aside class="footnote brackets" id="id6" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id2">2</a><span class="fn-bracket">]</span></span>
 <p>The <code class="docutils literal notranslate"><span class="pre">to_real</span></code>, <code class="docutils literal notranslate"><span class="pre">to_int</span></code>, <code class="docutils literal notranslate"><span class="pre">is_int</span></code> and <code class="docutils literal notranslate"><span class="pre">abs</span></code> primitives are incomplete without
 the flag <code class="docutils literal notranslate"><span class="pre">--enable-theories</span> <span class="pre">ria</span></code>.</p>
+</aside>
+<aside class="footnote brackets" id="id7" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">3</a><span class="fn-bracket">]</span></span>
+<p>Requires the <code class="docutils literal notranslate"><span class="pre">alt-ergo-smt-float-plugin</span></code> package, see
+<a class="reference internal" href="#the-smt-lib-floatingpoint-theory">below</a>.</p>
 </aside>
 </aside>
 </section>
