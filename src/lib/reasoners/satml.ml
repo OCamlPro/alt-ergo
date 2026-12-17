@@ -963,7 +963,10 @@ module Make (Th : Theory.S) : SAT_ML with type th = Th.t = struct
         (fun acc (ta : Atom.atom) ->
           assert ta.is_true;
           assert (ta.var.level >= 0);
-          if ta.var.level = 0
+          (* Semantic atoms come from the regular [tenv] and may refer to
+             variables coming e.g. from objectives that are not defined in the
+             unit tenv, so they shouldn't be added there. *)
+          if ta.var.level = 0 && not (is_semantic ta)
           then begin
             incr nb_f;
             ( ta.lit,
