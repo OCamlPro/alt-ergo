@@ -9,6 +9,11 @@
 
  - Support polymorphism using SMT-LIB 2.7 syntax (#1481)
 
+ - Support constant arrays with `((as ae.const (Array I E)) v)` (#1442)
+
+ - Support the `(get-unsat-core)` command (#1443, #1446, #1447, #1448, #1449,
+   #1450)
+
  - Support the bit-vector operators from SMT-LIB 2.7 `int_to_bv`,
    `ubv_to_int`, `sbv_to_int`, `bvuaddo`, `bvsaddo`, `bvnego`, `bvusubo`,
    `bvssubo`, `bvsdivo`, `bvumulo`, `bvsmulo` (#1460, #1459).
@@ -44,7 +49,7 @@
    `alt-ergo-smt-float-plugin` package, which installs an axiomatization of the
    FloatingPoint theory derived from Why3 and distributed under LGPL (#1358,
    #1418, #1419, #1371, #1379, #1422)
-  
+
 ### User Interface
 
  - Interactive prompt when using interactive mode (#1310)
