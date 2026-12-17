@@ -22,6 +22,17 @@ The optimization feature is only compatible with the SAT solver `CDCL-Tableaux`,
 which is the default.
 ```
 
+```{admonition} Note
+In the presence of multiple objectives, Alt-Ergo uses a lexicographic order for
+the objectives provided, **using the chosen value for each objective in the
+model** for the earlier objectives.
+
+This can cause multi-objective optimisation problems where one of the
+objectives is unreachable (i.e. it is either unbounded, or has a strict real
+bound) to report an incorrect optimum for later objectives. Alt-Ergo indicates
+this with a warning: "Some objectives cannot be fulfilled".
+```
+
 ## Examples
 
 First, consider a classical linear programming problem:

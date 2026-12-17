@@ -113,6 +113,16 @@ default. If you want to disable the <code class="docutils literal notranslate"><
 <p>The optimization feature is only compatible with the SAT solver <code class="docutils literal notranslate"><span class="pre">CDCL-Tableaux</span></code>,
 which is the default.</p>
 </div>
+<div class="admonition-note admonition">
+<p class="admonition-title">Note</p>
+<p>In the presence of multiple objectives, Alt-Ergo uses a lexicographic order for
+the objectives provided, <strong>using the chosen value for each objective in the
+model</strong> for the earlier objectives.</p>
+<p>This can cause multi-objective optimisation problems where one of the
+objectives is unreachable (i.e. it is either unbounded, or has a strict real
+bound) to report an incorrect optimum for later objectives. Alt-Ergo indicates
+this with a warning: “Some objectives cannot be fulfilled”.</p>
+</div>
 </section>
 <section id="examples">
 <h2>Examples<a class="headerlink" href="#examples" title="Permalink to this heading"></a></h2>
