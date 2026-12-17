@@ -69,9 +69,11 @@
 <li class="toctree-l4"><a class="reference internal" href="#model-generation">Model generation</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#documentation">Documentation</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#miscellaneous-bug-fixes">Miscellaneous bug fixes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#optimisation">Optimisation</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#internal-library-changes">Internal/library changes</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="#v2-6-5">v2.6.5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#v2-6-4">v2.6.4</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#v2-6-3">v2.6.3</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#v2-6-2">v2.6.2</a></li>
@@ -193,6 +195,10 @@ Tableaux solver (#1309)</p></li>
 <section id="smt-lib-support">
 <h3>SMT-LIB support<a class="headerlink" href="#smt-lib-support" title="Permalink to this heading"></a></h3>
 <ul>
+<li><p>Support polymorphism using SMT-LIB 2.7 syntax (#1481)</p></li>
+<li><p>Support the bit-vector operators from SMT-LIB 2.7 <code class="docutils literal notranslate"><span class="pre">int_to_bv</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ubv_to_int</span></code>, <code class="docutils literal notranslate"><span class="pre">sbv_to_int</span></code>, <code class="docutils literal notranslate"><span class="pre">bvuaddo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvsaddo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvnego</span></code>, <code class="docutils literal notranslate"><span class="pre">bvusubo</span></code>,
+<code class="docutils literal notranslate"><span class="pre">bvssubo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvsdivo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvumulo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvsmulo</span></code> (#1460, #1459).</p></li>
 <li><p>Support parsing and reasoning over most SMT-LIB FPA Theory symbols (except
 fp.rem, fp.to_fp, and bv/fp conversion operations), usable with
 <code class="docutils literal notranslate"><span class="pre">--enable-theory</span> <span class="pre">smt.float</span></code>. The semantics of the FPA Theory symbols are
@@ -241,6 +247,8 @@ were broken and have no known users(#1299)</p></li>
 <li><p>Do not install the bytecode version of alt-ergo (#1347)</p></li>
 <li><p>Warn when inadequate user-provided triggers are dropped (#1375)</p></li>
 <li><p>Correctly parse <code class="docutils literal notranslate"><span class="pre">:named</span></code> attribute in SMT-LIB inputs (#1424)</p></li>
+<li><p>Model generation is automatically enabled when using optimisation features
+(#1486)</p></li>
 </ul>
 </section>
 <section id="reasoning">
@@ -249,6 +257,10 @@ were broken and have no known users(#1299)</p></li>
 <li><p>Improved reasoning for <code class="docutils literal notranslate"><span class="pre">distinct</span></code> literals (#1380, #1411, #1410, #1412)</p></li>
 <li><p>Improve performance of congruence closure (#1414)</p></li>
 <li><p>Improved reasoning for <code class="docutils literal notranslate"><span class="pre">pow</span></code> and multiplication (#1379)</p></li>
+<li><p>Optimized theory of arrays (#1433, #1434, #1436, #1437, #1442, #1471)</p></li>
+<li><p>Fix evaluation of 0 to a negative power (#1499)</p></li>
+<li><p>Fix a specific reasoning step where computer division was assumed instead of
+euclidean division (#1498)</p></li>
 </ul>
 </section>
 <section id="model-generation">
@@ -279,6 +291,12 @@ and bool (#1357)</p></li>
 <li><p>Fix crashes on <code class="docutils literal notranslate"><span class="pre">float32d</span></code> / <code class="docutils literal notranslate"><span class="pre">float64d</span></code> with symbolic rounding parameters (#1376)</p></li>
 </ul>
 </section>
+<section id="optimisation">
+<h3>Optimisation<a class="headerlink" href="#optimisation" title="Permalink to this heading"></a></h3>
+<ul class="simple">
+<li><p>Fixed various bugs related to optimisation (#1490, #1488)</p></li>
+</ul>
+</section>
 <section id="internal-library-changes">
 <h3>Internal/library changes<a class="headerlink" href="#internal-library-changes" title="Permalink to this heading"></a></h3>
 <ul class="simple">
@@ -307,6 +325,12 @@ and bool (#1357)</p></li>
 (#1249)</p></li>
 </ul>
 </section>
+</section>
+<section id="v2-6-5">
+<h2>v2.6.5<a class="headerlink" href="#v2-6-5" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Fix a soundness bug with the division of <code class="docutils literal notranslate"><span class="pre">0</span></code> by <code class="docutils literal notranslate"><span class="pre">0</span></code> (#1461, #1473)</p></li>
+</ul>
 </section>
 <section id="v2-6-4">
 <h2>v2.6.4<a class="headerlink" href="#v2-6-4" title="Permalink to this heading"></a></h2>
