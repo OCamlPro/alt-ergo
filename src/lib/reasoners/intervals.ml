@@ -660,6 +660,31 @@ module Real = struct
          (float_preimage_lb ~prec ~exp mode)
          (float_preimage_ub ~prec ~exp mode)
          u
+
+  (* As [floor(x)] and [ceiling(x)] are integers, a bound [v] on them is a bound
+     on [floor(v)] or [ceiling(v)]: [floor(x) >= v] iff [floor(x) >= ceiling(v)]
+     iff [x >= ceiling(v)], [floor(x) > v] iff [x >= floor(v) + 1], [floor(x) <=
+     v] iff [x < floor(v) + 1] and [floor(x) < v] iff [x < ceiling(v)]. *)
+  let floor_preimage u =
+    of_set_checked
+    @@ approx_map_inc_to_set
+         (* The smallest [x] such that [floor(x) >= b]. *)
+         (fun b -> QAlgebraicType.(~$$(ceiling b)))
+         (* The largest [x] such that [floor(x) <= b]. *)
+         (fun b -> QAlgebraicType.(pred ~$$(floor b) + finite Q.one))
+         u
+
+  (* [ceiling(x) >= v] iff [x > ceiling(v) - 1], [ceiling(x) > v] iff [x >
+     floor(v)], [ceiling(x) <= v] iff [x <= floor(v)] and [ceiling(x) < v] iff
+     [x <= ceiling(v) - 1]. *)
+  let ceiling_preimage u =
+    of_set_checked
+    @@ approx_map_inc_to_set
+         (* The smallest [x] such that [ceiling(x) >= b]. *)
+         (fun b -> QAlgebraicType.(succ ~$$(ceiling b) + finite Q.minus_one))
+         (* The largest [x] such that [ceiling(x) <= b]. *)
+         (fun b -> QAlgebraicType.(~$$(floor b)))
+         u
 end
 
 module Int = struct
@@ -1041,6 +1066,16 @@ module Legacy = struct
       of_int @@ check
       @@ Int.partial_map_inc QAlgebraicType.ceiling QAlgebraicType.floor u
     | _ -> Fmt.invalid_arg "coerce"
+
+  let floor_preimage u =
+    match coerce Ty.Treal u with
+    | Real u -> of_real @@ check @@ Real.floor_preimage u
+    | Int _ -> assert false
+
+  let ceiling_preimage u =
+    match coerce Ty.Treal u with
+    | Real u -> of_real @@ check @@ Real.ceiling_preimage u
+    | Int _ -> assert false
 
   let contains u v =
     match u with
