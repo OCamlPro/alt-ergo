@@ -2331,7 +2331,12 @@ let optimizing_objective_for_ty ~is_max ty env uf e =
           middle_value env ~is_max ty repr (Some q)
       in
       let case_split =
-        LR.mkv_eq r1 r2, true, Th_util.CS (Th_util.Th_arith, Q.one)
+        (* We must propagate an inequality (in the right direction) rather than
+           an equality here so that its negation gets propagated to the simplex
+           in case the optimum is later proven to be infeasible. *)
+        ( LR.mkv_builtin true LE (if is_max then [r2; r1] else [r1; r2]),
+          true,
+          Th_util.CS (Th_util.Th_arith, Q.one) )
       in
       { value; case_split }
   end

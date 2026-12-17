@@ -1,0 +1,7 @@
+(set-logic ALL)
+(declare-const c0 (_ BitVec 16))
+(declare-const n0 Int)
+(assert (bvule c0 #x0e78))
+(maximize (+ (bv2nat c0) (bv2nat ((_ int2bv 16) n0))))
+(check-sat)
+(get-objectives)
