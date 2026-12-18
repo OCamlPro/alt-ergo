@@ -9,15 +9,14 @@
 
  - Support polymorphism using SMT-LIB 2.7 syntax (#1481)
 
+ - Support constant arrays with `((as ae.const (Array I E)) v)` (#1442)
+
+ - Support the `(get-unsat-core)` command (#1443, #1446, #1447, #1448, #1449,
+   #1450)
+
  - Support the bit-vector operators from SMT-LIB 2.7 `int_to_bv`,
    `ubv_to_int`, `sbv_to_int`, `bvuaddo`, `bvsaddo`, `bvnego`, `bvusubo`,
    `bvssubo`, `bvsdivo`, `bvumulo`, `bvsmulo` (#1460, #1459).
-
- - Support parsing and reasoning over most SMT-LIB FPA Theory symbols (except
-   fp.rem, fp.to_fp, and bv/fp conversion operations), usable with
-   `--enable-theory smt.float`. The semantics of the FPA Theory symbols are
-   given by an axiomatization translated from Why3's `GenericFloat` theory
-   (LGPL, installed separately from the binary). (#1364, #1371)
 
  - Added support for the `:reproducible-resource-limit` and
    `--reproducible-resource-limit` options, following the SMT-LIB standard
@@ -37,14 +36,13 @@
  - Support the `int.pow2` function, which takes an integer `n` and computes
    `ae.pow_int 2 n` (#1365)
 
- - Support parsing of SMT-LIB FloatingPoint Theory literals and add the theory `smt.float`
-   that enables the support for the SMT-LIB FloatingPoint Theory, and that can be used
-   with the command-line option `--enable-theory smt.float`. Improved reasoning
-   for SMT-LIB FloatingPoint theory is available in the optional
-   `alt-ergo-smt-float-plugin` package, which installs an axiomatization of the
-   FloatingPoint theory derived from Why3 and distributed under LGPL (#1358,
-   #1418, #1419, #1371, #1379, #1422)
-  
+ - Support the SMT-LIB FloatingPoint theory, except `fp.rem`, the conversions
+   `to_fp`, `to_fp_unsigned`, `fp.to_sbv` and `fp.to_ubv`, and model generation
+   for floating-point values. Its axiomatization, derived from Why3's
+   `GenericFloat` theory (LGPL), is installed by the optional package
+   `alt-ergo-smt-float-plugin` and loaded the first time a problem uses
+   a symbol from the theory (#1358, #1364, #1371, #1418, #1419, #1422, #1464)
+
 ### User Interface
 
  - Interactive prompt when using interactive mode (#1310)
