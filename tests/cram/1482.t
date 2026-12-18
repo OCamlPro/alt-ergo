@@ -13,8 +13,8 @@
   unknown
   (
     (define-fun x () Int (- 2))
-    (define-fun t () Int 0)
+    (define-fun t () Int 1)
   )
-  (objectives 
+  (objectives
     (x (- 2))
   )
