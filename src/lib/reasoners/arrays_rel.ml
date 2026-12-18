@@ -93,7 +93,9 @@ module Domain = struct
          representative. *)
       consts : (X.r * Ex.t) X.Map.t;
       (* [a -> (c, ex)]: [a] is the constant array [(const c)] with the
-         explanation [ex]. *)
+         explanation [ex]. [c] is a representative. *)
+      const_locs : X.Set.t X.Map.t;
+      (* Map of constants [c] to the arrays [(const c)]. *)
       edges : (X.r * Ex.t) X.Map.t X.Map.t;
       (* [a -> b -> (i, ex)]: the edge [a --i-- b] with the explanation [ex].
          The edges are stored in both directions, with at most one edge between
@@ -123,6 +125,9 @@ module Domain = struct
       merged_values : X.Set.t;
       (* Values that have been merged with others, to check again (see
          [check_merged_values]). *)
+      merged_consts : X.Set.t;
+      (* Constant arrays whose constant is new or has been merged with another
+         value, to check again (see [check_merged_consts]). *)
       split_todo : LX.Set.t;
       (* Case splits whose indices have been merged with others. *)
       eqs : (X.r * X.r * Ex.t) list;
@@ -136,6 +141,7 @@ module Domain = struct
   let empty =
     { values = X.Map.empty;
       consts = X.Map.empty;
+      const_locs = X.Map.empty;
       edges = X.Map.empty;
       index_locs = X.Map.empty;
       value_locs = X.Map.empty;
@@ -146,6 +152,7 @@ module Domain = struct
       dirty = X.Set.empty;
       merged = [];
       merged_values = X.Set.empty;
+      merged_consts = X.Set.empty;
       split_todo = LX.Set.empty;
       eqs = [];
       neqs = []
@@ -213,7 +220,12 @@ module Domain = struct
           (fun _ (v, ex_v) eqs -> (v, c, Ex.union ex ex_v) :: eqs)
           (values_of a t) t.eqs
       in
-      { t with consts = X.Map.add a cst t.consts; eqs }
+      { t with
+        consts = X.Map.add a cst t.consts;
+        const_locs = add_loc c a t.const_locs;
+        merged_consts = X.Set.add a t.merged_consts;
+        eqs
+      }
 
   (* Remove the value of [a] at [k], which is [v]. *)
   let remove_value a k v t =
@@ -317,7 +329,10 @@ module Domain = struct
       | Some (c, ex_c) ->
         add_const nrr
           (c, Ex.union ex ex_c)
-          { t with consts = X.Map.remove rr t.consts }
+          { t with
+            consts = X.Map.remove rr t.consts;
+            const_locs = remove_loc c rr t.const_locs
+          }
     in
     let t =
       X.Map.fold
@@ -367,6 +382,24 @@ module Domain = struct
           merged_values = X.Set.add nrr t.merged_values
         }
 
+  (* The constant [rr] is replaced by [nrr] in the constant arrays. *)
+  let subst_const ~ex rr nrr t =
+    match X.Map.find rr t.const_locs with
+    | exception Not_found -> t
+    | arrs ->
+      X.Set.fold
+        (fun a t ->
+          let _, ex_c = X.Map.find a t.consts in
+          { t with
+            consts = X.Map.add a (nrr, Ex.union ex ex_c) t.consts;
+            const_locs = add_loc nrr a t.const_locs
+          })
+        arrs
+        { t with
+          const_locs = X.Map.remove rr t.const_locs;
+          merged_consts = X.Set.union arrs t.merged_consts
+        }
+
   (* The term of [rr] becomes a term of [nrr]. *)
   let subst_term rr nrr t =
     match X.Map.find_opt rr t.terms with
@@ -377,8 +410,9 @@ module Domain = struct
     (* A value can be used both as an index and as an array if we have arrays
        indexed by arrays. *)
     subst_term rr nrr
-      (subst_value ~ex rr nrr
-         (subst_array ~ex rr nrr (subst_index ~ex rr nrr t)))
+      (subst_const ~ex rr nrr
+         (subst_value ~ex rr nrr
+            (subst_array ~ex rr nrr (subst_index ~ex rr nrr t))))
 end
 
 let get_domain uf = Uf.GlobalDomains.find (module Domain) (Uf.domains uf)
@@ -768,6 +802,26 @@ let check_merged_values uf env (dom : Domain.t) =
   in
   env, dom
 
+(* The edges [a --i-- b] of the constant arrays [b] whose constant is new or has
+   been merged with another value are checked again: [a[i]] may now be equal to
+   the constant of [b] (see [check_edge]). *)
+let check_merged_consts uf env (dom : Domain.t) =
+  let check b acc =
+    let b, _ = Uf.find_r uf b in
+    X.Map.fold
+      (fun a (i, eex) acc ->
+        Steps.incr Steps.Arrays;
+        match find_value uf dom a i with
+        | Some (v, ex) -> check_edge uf acc { a; k = i; v; ex } b eex
+        | None -> acc)
+      (Domain.edges_of b dom) acc
+  in
+  let env, dom, _ =
+    X.Set.fold check dom.merged_consts
+      (env, { dom with merged_consts = X.Set.empty }, [])
+  in
+  env, dom
+
 (* For the edge [a --i-- b] and the edge [a --j-- b] that was not added (see
    [Domain.add_edge]): [a = b] if [i <> j], since [a] and [b] agree on all the
    indices, otherwise a case split on [i = j] is created. If [i = j], the edge
@@ -888,6 +942,7 @@ let assume env uf la =
     else
       let env, dom = process_dirty uf env dom in
       let env, dom = check_merged_values uf env dom in
+      let env, dom = check_merged_consts uf env dom in
       let env, dom = propagate uf (env, dom, distinct_values uf dom la) in
       let lits = decided_splits uf dom la in
       let env, dom =
