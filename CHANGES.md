@@ -1,4 +1,4 @@
-## unreleased
+## v2.7.0
 
 ### Supported features
 
