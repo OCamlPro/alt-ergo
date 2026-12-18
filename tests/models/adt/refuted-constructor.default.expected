@@ -1,0 +1,9 @@
+
+unknown
+(
+  (define-fun a () T (B 0))
+  (define-fun b () T (A true))
+  (define-fun c () T (A false))
+  (define-fun f ((arg_0 T)) Int
+   (ite (= arg_0 (B 0)) 0 (ite (= arg_0 (A true)) (- 1) (- 2))))
+)
