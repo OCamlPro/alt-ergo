@@ -196,14 +196,12 @@ Tableaux solver (#1309)</p></li>
 <h3>SMT-LIB support<a class="headerlink" href="#smt-lib-support" title="Permalink to this heading"></a></h3>
 <ul>
 <li><p>Support polymorphism using SMT-LIB 2.7 syntax (#1481)</p></li>
+<li><p>Support constant arrays with <code class="docutils literal notranslate"><span class="pre">((as</span> <span class="pre">ae.const</span> <span class="pre">(Array</span> <span class="pre">I</span> <span class="pre">E))</span> <span class="pre">v)</span></code> (#1442)</p></li>
+<li><p>Support the <code class="docutils literal notranslate"><span class="pre">(get-unsat-core)</span></code> command (#1443, #1446, #1447, #1448, #1449,
+#1450)</p></li>
 <li><p>Support the bit-vector operators from SMT-LIB 2.7 <code class="docutils literal notranslate"><span class="pre">int_to_bv</span></code>,
 <code class="docutils literal notranslate"><span class="pre">ubv_to_int</span></code>, <code class="docutils literal notranslate"><span class="pre">sbv_to_int</span></code>, <code class="docutils literal notranslate"><span class="pre">bvuaddo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvsaddo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvnego</span></code>, <code class="docutils literal notranslate"><span class="pre">bvusubo</span></code>,
 <code class="docutils literal notranslate"><span class="pre">bvssubo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvsdivo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvumulo</span></code>, <code class="docutils literal notranslate"><span class="pre">bvsmulo</span></code> (#1460, #1459).</p></li>
-<li><p>Support parsing and reasoning over most SMT-LIB FPA Theory symbols (except
-fp.rem, fp.to_fp, and bv/fp conversion operations), usable with
-<code class="docutils literal notranslate"><span class="pre">--enable-theory</span> <span class="pre">smt.float</span></code>. The semantics of the FPA Theory symbols are
-given by an axiomatization translated from Why3’s <code class="docutils literal notranslate"><span class="pre">GenericFloat</span></code> theory
-(LGPL, installed separately from the binary). (#1364, #1371)</p></li>
 <li><p>Added support for the <code class="docutils literal notranslate"><span class="pre">:reproducible-resource-limit</span></code> and
 <code class="docutils literal notranslate"><span class="pre">--reproducible-resource-limit</span></code> options, following the SMT-LIB standard
 (#1353)</p>
@@ -218,13 +216,12 @@ the reproducible resource limit instead.</p>
 the native format), which computes the square root of a real (#1431)</p></li>
 <li><p>Support the <code class="docutils literal notranslate"><span class="pre">int.pow2</span></code> function, which takes an integer <code class="docutils literal notranslate"><span class="pre">n</span></code> and computes
 <code class="docutils literal notranslate"><span class="pre">ae.pow_int</span> <span class="pre">2</span> <span class="pre">n</span></code> (#1365)</p></li>
-<li><p>Support parsing of SMT-LIB FloatingPoint Theory literals and add the theory <code class="docutils literal notranslate"><span class="pre">smt.float</span></code>
-that enables the support for the SMT-LIB FloatingPoint Theory, and that can be used
-with the command-line option <code class="docutils literal notranslate"><span class="pre">--enable-theory</span> <span class="pre">smt.float</span></code>. Improved reasoning
-for SMT-LIB FloatingPoint theory is available in the optional
-<code class="docutils literal notranslate"><span class="pre">alt-ergo-smt-float-plugin</span></code> package, which installs an axiomatization of the
-FloatingPoint theory derived from Why3 and distributed under LGPL (#1358,
-#1418, #1419, #1371, #1379, #1422)</p></li>
+<li><p>Support the SMT-LIB FloatingPoint theory, except <code class="docutils literal notranslate"><span class="pre">fp.rem</span></code>, the conversions
+<code class="docutils literal notranslate"><span class="pre">to_fp</span></code>, <code class="docutils literal notranslate"><span class="pre">to_fp_unsigned</span></code>, <code class="docutils literal notranslate"><span class="pre">fp.to_sbv</span></code> and <code class="docutils literal notranslate"><span class="pre">fp.to_ubv</span></code>, and model generation
+for floating-point values. Its axiomatization, derived from Why3’s
+<code class="docutils literal notranslate"><span class="pre">GenericFloat</span></code> theory (LGPL), is installed by the optional package
+<code class="docutils literal notranslate"><span class="pre">alt-ergo-smt-float-plugin</span></code> and loaded the first time a problem uses
+a symbol from the theory (#1358, #1364, #1371, #1418, #1419, #1422, #1464)</p></li>
 </ul>
 </section>
 <section id="user-interface">
