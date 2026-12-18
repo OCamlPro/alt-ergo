@@ -56,6 +56,26 @@ let instantiation_heuristic_conv =
   Arg.conv ~docv:"VAL"
     (instantiation_heuristic_parser, instantiation_heuristic_printer)
 
+let profiling_mode_parser = function
+  | "stats" -> Ok Stats
+  | "timers" -> Ok Timers
+  | "call-tree" -> Ok CallTree
+  | "functions-timers" -> Ok FunctionsTimers
+  | "instances" -> Ok Instances
+  | s -> Error (`Msg ("Invalid profiling mode: " ^ s))
+
+let profiling_mode_to_string = function
+  | Stats -> "stats"
+  | Timers -> "timers"
+  | CallTree -> "call-tree"
+  | FunctionsTimers -> "function-timers"
+  | Instances -> "instances"
+
+let profiling_mode_printer = Fmt.of_to_string profiling_mode_to_string
+
+let profiling_mode_conv =
+  Arg.conv ~docv:"MODE" (profiling_mode_parser, profiling_mode_printer)
+
 (* When adding another parser, remember to change this list too as it is used in
    the documentation *)
 let formats_list =
@@ -484,12 +504,13 @@ let mk_output_opt produce_models objectives_in_interpretation unsat_core
   `Ok ()
 
 let mk_profiling_opt cumulative_time_profiling profiling profiling_plugin
-    get_verbose =
+    profiling_mode get_verbose =
   let profiling, profiling_period =
     match profiling with Some f -> true, f | None -> false, 0.
   in
   set_profiling profiling profiling_period;
   set_profiling_plugin profiling_plugin;
+  set_profiling_mode profiling_mode;
   set_verbose get_verbose;
   set_cumulative_time_profiling cumulative_time_profiling;
   `Ok ()
@@ -1196,10 +1217,18 @@ let parse_profiling_opt =
       & opt string (get_profiling_plugin ())
       & info ["profiling-plugin"] ~docv ~docs ~doc)
   in
+  let profiling_mode =
+    let doc = "Initial profiling mode" in
+    let docv = "MODE" in
+    Arg.(
+      value
+      & opt profiling_mode_conv (get_profiling_mode ())
+      & info ["profiling-mode"] ~docv ~docs ~doc)
+  in
   Term.(
     ret
       (const mk_profiling_opt $ cumulative_time_profiling $ profiling
-     $ profiling_plugin $ get_verbose_t))
+     $ profiling_plugin $ profiling_mode $ get_verbose_t))
 
 let parse_quantifiers_opt =
   let docs = s_quantifiers in

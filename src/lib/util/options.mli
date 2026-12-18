@@ -45,6 +45,13 @@ type instantiation_heuristic =
       (** Force instantiation to be the greedier as possible, use all available
           ground terms *)
 
+type profiling_mode =
+  | Stats
+  | Timers
+  | CallTree
+  | FunctionsTimers
+  | Instances
+
 type smtlib2_version =
   [ `Latest  (** Latest version of the SMT-LIB standard. *)
   | `V2_6
@@ -179,6 +186,9 @@ val set_debug_optimize : bool -> unit
 
 val set_profiling : bool -> float -> unit
 (** Set [profiling] accessible with {!val:get_profiling} *)
+
+val set_profiling_mode : profiling_mode -> unit
+(** Set [profiling_mode] accessible with {!val:get_profiling_mode} *)
 
 val set_timers : bool -> unit
 (** Set [timers] accessible with {!val:get_timers} *)
@@ -760,6 +770,13 @@ val get_unsat_core : unit -> bool
 *)
 val get_profiling : unit -> bool
 (** Default to [false] *)
+
+(** Returns the default profiling mode.
+
+    Use Ctrl-C to switch between different views and Ctrl + AltGr + \ to exit.
+*)
+val get_profiling_mode : unit -> profiling_mode
+(** Default to [Stats] *)
 
 (** Value specifying the profiling module frequency.*)
 val get_profiling_period : unit -> float

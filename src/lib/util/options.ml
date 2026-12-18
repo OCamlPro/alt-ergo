@@ -124,6 +124,13 @@ type instantiation_heuristic =
   | IAuto
   | IGreedy
 
+type profiling_mode =
+  | Stats
+  | Timers
+  | CallTree
+  | FunctionsTimers
+  | Instances
+
 (* As in Dolmen *)
 type smtlib2_version =
   [ `Latest
@@ -601,6 +608,8 @@ let profiling_period = ref 0.
 
 let profiling_plugin = ref ""
 
+let profiling_mode = ref Stats
+
 let verbose = ref false
 
 let set_cumulative_time_profiling b = cumulative_time_profiling := b
@@ -613,6 +622,8 @@ let set_profiling_period p = profiling_period := p
 
 let set_profiling_plugin p = profiling_plugin := p
 
+let set_profiling_mode m = profiling_mode := m
+
 let set_verbose b = verbose := b
 
 let get_cumulative_time_profiling () = !cumulative_time_profiling
@@ -622,6 +633,8 @@ let get_profiling () = !profiling
 let get_profiling_period () = !profiling_period
 
 let get_profiling_plugin () = !profiling_plugin
+
+let get_profiling_mode () = !profiling_mode
 
 let get_verbose () = !verbose
 
