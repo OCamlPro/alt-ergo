@@ -512,6 +512,13 @@ module Main : S = struct
       Debug.facts facts "equalities";
       let e = Q.pop facts.equas in
       Q.push e facts.ineqs;
+      (match e with
+      | LTerm a, ex, _ -> (
+        match E.lit_view a with
+        | E.Eq (t1, t2) when Uf.mem env.uf t1 && Uf.mem env.uf t2 ->
+          Uf.check_distinct_args env.uf t1 t2 ex
+        | _ -> ())
+      | LSem _, _, _ -> ());
       (*XXX also added in touched by congruence_closure*)
       let env, (sa, _, ex, _) = semantic_view env e facts in
       Debug.assume_literal sa;
@@ -647,6 +654,24 @@ module Main : S = struct
       (* TODO: Try to not to modify uf in the future. It's currently done only
          to add fresh terms in UF to avoid loops. *)
       l, { env with uf }
+    | _ when for_model ->
+      (* The model values chosen by the relations can be new terms (e.g. the
+         constant arrays of [Arrays_rel]), that are added to [uf] as in
+         [Uf.assign_next]. *)
+      let add_new uf r =
+        match X.term_extract r with
+        | Some t, _ when not (Uf.mem uf t) -> fst (Uf.add uf t)
+        | _ -> uf
+      in
+      let uf =
+        List.fold_left
+          (fun uf (a, _, _) ->
+            match a with
+            | Xliteral.Eq (r1, r2) -> add_new (add_new uf r1) r2
+            | _ -> uf)
+          env.uf cs
+      in
+      cs, { env with uf }
     | _ -> cs, env
 
   let optimizing_objective env o =

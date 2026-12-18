@@ -93,7 +93,9 @@ module Domain = struct
          representative. *)
       consts : (X.r * Ex.t) X.Map.t;
       (* [a -> (c, ex)]: [a] is the constant array [(const c)] with the
-         explanation [ex]. *)
+         explanation [ex]. [c] is a representative. *)
+      const_locs : X.Set.t X.Map.t;
+      (* Map of constants [c] to the arrays [(const c)]. *)
       edges : (X.r * Ex.t) X.Map.t X.Map.t;
       (* [a -> b -> (i, ex)]: the edge [a --i-- b] with the explanation [ex].
          The edges are stored in both directions, with at most one edge between
@@ -123,6 +125,9 @@ module Domain = struct
       merged_values : X.Set.t;
       (* Values that have been merged with others, to check again (see
          [check_merged_values]). *)
+      merged_consts : X.Set.t;
+      (* Constant arrays whose constant or edges are new, to check again (see
+         [check_merged_consts]). *)
       split_todo : LX.Set.t;
       (* Case splits whose indices have been merged with others. *)
       eqs : (X.r * X.r * Ex.t) list;
@@ -136,6 +141,7 @@ module Domain = struct
   let empty =
     { values = X.Map.empty;
       consts = X.Map.empty;
+      const_locs = X.Map.empty;
       edges = X.Map.empty;
       index_locs = X.Map.empty;
       value_locs = X.Map.empty;
@@ -146,6 +152,7 @@ module Domain = struct
       dirty = X.Set.empty;
       merged = [];
       merged_values = X.Set.empty;
+      merged_consts = X.Set.empty;
       split_todo = LX.Set.empty;
       eqs = [];
       neqs = []
@@ -174,6 +181,18 @@ module Domain = struct
 
   let edges_of a t =
     Option.value ~default:X.Map.empty (X.Map.find_opt a t.edges)
+
+  (* The arrays connected to [a] by edges, [a] included. *)
+  let connected a t =
+    let rec aux a seen =
+      if X.Set.mem a seen
+      then seen
+      else
+        X.Map.fold
+          (fun b _ seen -> aux b seen)
+          (edges_of a t) (X.Set.add a seen)
+    in
+    aux a X.Set.empty
 
   (* Record [tm] as the term of the class of [r], unless it already has one. *)
   let add_term r tm t =
@@ -213,7 +232,12 @@ module Domain = struct
           (fun _ (v, ex_v) eqs -> (v, c, Ex.union ex ex_v) :: eqs)
           (values_of a t) t.eqs
       in
-      { t with consts = X.Map.add a cst t.consts; eqs }
+      { t with
+        consts = X.Map.add a cst t.consts;
+        const_locs = add_loc c a t.const_locs;
+        merged_consts = X.Set.add a t.merged_consts;
+        eqs
+      }
 
   (* Remove the value of [a] at [k], which is [v]. *)
   let remove_value a k v t =
@@ -317,7 +341,10 @@ module Domain = struct
       | Some (c, ex_c) ->
         add_const nrr
           (c, Ex.union ex ex_c)
-          { t with consts = X.Map.remove rr t.consts }
+          { t with
+            consts = X.Map.remove rr t.consts;
+            const_locs = remove_loc c rr t.const_locs
+          }
     in
     let t =
       X.Map.fold
@@ -334,6 +361,12 @@ module Domain = struct
           add_edge nrr i b (Ex.union ex e) t)
         redges
         { t with edges = X.Map.remove rr t.edges }
+    in
+    (* The edges of [rr] are checked again if [nrr] is a constant array. *)
+    let t =
+      if X.Map.mem nrr t.consts && not (X.Map.is_empty redges)
+      then { t with merged_consts = X.Set.add nrr t.merged_consts }
+      else t
     in
     (* Something has to be propagated only if one side has values and the other
        side has edges. *)
@@ -367,6 +400,24 @@ module Domain = struct
           merged_values = X.Set.add nrr t.merged_values
         }
 
+  (* The constant [rr] is replaced by [nrr] in the constant arrays. *)
+  let subst_const ~ex rr nrr t =
+    match X.Map.find rr t.const_locs with
+    | exception Not_found -> t
+    | arrs ->
+      X.Set.fold
+        (fun a t ->
+          let _, ex_c = X.Map.find a t.consts in
+          { t with
+            consts = X.Map.add a (nrr, Ex.union ex ex_c) t.consts;
+            const_locs = add_loc nrr a t.const_locs
+          })
+        arrs
+        { t with
+          const_locs = X.Map.remove rr t.const_locs;
+          merged_consts = X.Set.union arrs t.merged_consts
+        }
+
   (* The term of [rr] becomes a term of [nrr]. *)
   let subst_term rr nrr t =
     match X.Map.find_opt rr t.terms with
@@ -377,8 +428,9 @@ module Domain = struct
     (* A value can be used both as an index and as an array if we have arrays
        indexed by arrays. *)
     subst_term rr nrr
-      (subst_value ~ex rr nrr
-         (subst_array ~ex rr nrr (subst_index ~ex rr nrr t)))
+      (subst_const ~ex rr nrr
+         (subst_value ~ex rr nrr
+            (subst_array ~ex rr nrr (subst_index ~ex rr nrr t))))
 end
 
 let get_domain uf = Uf.GlobalDomains.find (module Domain) (Uf.domains uf)
@@ -768,6 +820,26 @@ let check_merged_values uf env (dom : Domain.t) =
   in
   env, dom
 
+(* The edges [a --i-- b] of the constant arrays [b] whose constant or edges are
+   new are checked again: [a[i]] may now be equal to the constant of [b] (see
+   [check_edge]). *)
+let check_merged_consts uf env (dom : Domain.t) =
+  let check b acc =
+    let b, _ = Uf.find_r uf b in
+    X.Map.fold
+      (fun a (i, eex) acc ->
+        Steps.incr Steps.Arrays;
+        match find_value uf dom a i with
+        | Some (v, ex) -> check_edge uf acc { a; k = i; v; ex } b eex
+        | None -> acc)
+      (Domain.edges_of b dom) acc
+  in
+  let env, dom, _ =
+    X.Set.fold check dom.merged_consts
+      (env, { dom with merged_consts = X.Set.empty }, [])
+  in
+  env, dom
+
 (* For the edge [a --i-- b] and the edge [a --j-- b] that was not added (see
    [Domain.add_edge]): [a = b] if [i <> j], since [a] and [b] agree on all the
    indices, otherwise a case split on [i = j] is created. If [i = j], the edge
@@ -888,6 +960,7 @@ let assume env uf la =
     else
       let env, dom = process_dirty uf env dom in
       let env, dom = check_merged_values uf env dom in
+      let env, dom = check_merged_consts uf env dom in
       let env, dom = propagate uf (env, dom, distinct_values uf dom la) in
       let lits = decided_splits uf dom la in
       let env, dom =
@@ -906,16 +979,6 @@ let assume env uf la =
   env, domains, { Sig_rel.assume = l; remove = [] }
 
 let two = Numbers.Q.from_int 2
-
-(* Split on the most recent case split [k = i] and try [k <> i] first: this
-   branch propagates the values. *)
-let case_split env _uf ~for_model:_ =
-  match Util.MI.max_binding_opt env.order with
-  | Some (_, lit) ->
-    let lit = LX.neg lit in
-    Log.debug (fun k -> k "case split@ %a" LX.print lit);
-    [LX.view lit, true, Th_util.CS (Th_util.Th_arrays, two)]
-  | None -> []
 
 let optimizing_objective _env _uf _o = None
 
@@ -972,6 +1035,166 @@ let add env uf r t =
     let eqs, dom = flush_eqs uf dom in
     env, set_domain uf dom, eqs
   | _ -> env, Uf.domains uf, []
+
+(* A value of type [ty] built on the value [s] of the elements of its innermost
+   arrays. *)
+let rec array_const_value ty s =
+  match ty with
+  | Ty.Tfarray (_, elt) -> E.ArraysEx.const ty (array_const_value elt s)
+  | _ -> s
+
+(* The type of the elements of the innermost arrays of [ty], or [ty] if it is
+   not an array type. *)
+let rec array_base_ty = function
+  | Ty.Tfarray (_, ty) -> array_base_ty ty
+  | ty -> ty
+
+(* A model value of type [ty], chosen by the theories, distinct from the values
+   of [distincts] if possible. *)
+let fresh ty distincts =
+  let ds = List.filter (fun t -> Ty.equal (E.type_info t) ty) distincts in
+  let assign ds =
+    let r, _ = X.make (E.fresh_name ty) in
+    match X.assign_value r (List.map (fun t -> fst (X.make t)) ds) [] with
+    | Some (s, _) when E.is_model_term s && not (List.exists (E.equal s) ds) ->
+      Some s
+    | _ -> None
+  in
+  match assign ds with
+  | Some s -> s
+  | None -> ( match assign [] with Some s -> s | None -> E.mk_abstract ty)
+
+(* The model term of the class of [r], if it has one. *)
+let model_term uf r =
+  let r, _ = Uf.find_r uf r in
+  match X.to_model_term r with
+  | Some _ as t -> t
+  | None ->
+    E.Set.fold
+      (fun t acc ->
+        match acc with None when E.is_model_term t -> Some t | _ -> acc)
+      (Uf.rclass_of uf r) None
+
+(* The value [d] of the constant array [(const d)] at the bottom of the model
+   value [t] of an array (see [model_value]). *)
+let rec default_of t =
+  match E.term_view t with
+  | { f = Op Store; xs = [a; _; _]; _ } -> default_of a
+  | { f = Op Const_array; xs = [d]; _ } -> Some d
+  | _ -> None
+
+(* The base value of the innermost arrays of the value [t] at their unknown
+   indices, [t] itself if it is not an array, or [None] if it is unknown. *)
+let rec base_value t =
+  match E.term_view t with
+  | { f = Op Store; xs = [a; _; _]; _ } -> base_value a
+  | { f = Op Const_array; xs = [d]; _ } -> base_value d
+  | { ty = Ty.Tfarray _; _ } -> None
+  | _ -> Some t
+
+(* [Some (d, values)] such that the model value of [a] is [(store ... (const d)
+   k v ...)] for [(k, v)] in [values], or [None] if these model values are not
+   known yet. Connected arrays share [d] so that they agree outside of their
+   edges: it is their constant, the [d] of one with a model value, or a new
+   value distinct from the [values] and [defaults]. *)
+let model_value uf (dom : Domain.t) defaults a ty =
+  let ( let* ) = Option.bind in
+  let elt = match ty with Ty.Tfarray (_, elt) -> elt | _ -> assert false in
+  let* values =
+    X.Map.fold
+      (fun k (v, _) acc ->
+        let* acc = acc in
+        let* k = model_term uf k in
+        let* v = model_term uf v in
+        Some ((k, v) :: acc))
+      (Domain.values_of a dom) (Some [])
+  in
+  let comp = X.Set.elements (Domain.connected a dom) in
+  let* d =
+    match List.find_map (fun b -> X.Map.find_opt b dom.consts) comp with
+    | Some (c, _) -> model_term uf c
+    | None -> (
+      match
+        List.find_map (fun b -> Option.bind (model_term uf b) default_of) comp
+      with
+      | Some _ as d -> d
+      | None ->
+        let stored =
+          List.fold_left
+            (fun acc b ->
+              X.Map.fold
+                (fun _ (v, _) acc ->
+                  match Option.bind (model_term uf v) base_value with
+                  | Some v -> v :: acc
+                  | None -> acc)
+                (Domain.values_of b dom) acc)
+            [] comp
+        in
+        Some
+          (array_const_value elt
+             (fresh (array_base_ty elt) (stored @ defaults))))
+  in
+  Some (d, values)
+
+(* The array [base] updated with the values [(k, v)] that differ from [d]. *)
+let stores base d values =
+  List.fold_left
+    (fun t (k, v) ->
+      match d with Some d when E.equal v d -> t | _ -> E.ArraysEx.store t k v)
+    base values
+
+(* [a = t] for an array [a] without model value and its model value [t], where
+   [(const d)] is replaced by a fresh abstract value if [a <> t] holds. *)
+let model_split uf =
+  let dom = get_domain uf in
+  let arrays, defaults =
+    Uf.fold_classes
+      (fun r _ ((arrays, defaults) as acc) ->
+        match X.type_info r with
+        | Ty.Tfarray _ as ty -> (
+          match model_term uf r with
+          | Some t -> (
+            match base_value t with
+            | Some d -> arrays, d :: defaults
+            | None -> acc)
+          | None -> (r, ty) :: arrays, defaults)
+        | _ -> acc)
+      uf ([], [])
+  in
+  List.find_map
+    (fun (a, ty) ->
+      Option.map
+        (fun (d, values) ->
+          let t = stores (E.ArraysEx.const ty d) (Some d) values in
+          let refuted =
+            Uf.mem uf t
+            &&
+            match Uf.are_distinct_r uf a (fst (Uf.find uf t)) with
+            | Entailed _ -> true
+            | Unknown -> false
+          in
+          let t =
+            if refuted then stores (E.mk_abstract ty) None values else t
+          in
+          LX.mk_eq a (fst (X.make t)))
+        (model_value uf dom defaults a ty))
+    arrays
+
+(* Split on the most recent [k = i], trying [k <> i] first as it propagates the
+   values. Then, for models, give an array its model value. *)
+let case_split env uf ~for_model =
+  match Util.MI.max_binding_opt env.order with
+  | Some (_, lit) ->
+    let lit = LX.neg lit in
+    Log.debug (fun k -> k "case split@ %a" LX.print lit);
+    [LX.view lit, true, Th_util.CS (Th_util.Th_arrays, two)]
+  | None when for_model -> (
+    match model_split uf with
+    | Some lit ->
+      Log.debug (fun k -> k "model value@ %a" LX.print lit);
+      [LX.view lit, true, Th_util.CS (Th_util.Th_arrays, Numbers.Q.one)]
+    | None -> [])
+  | None -> []
 
 let new_terms env = env.new_terms
 

@@ -215,6 +215,8 @@ let terms_of_distinct env l =
     distrib lt
   | _ -> assert false
 
+let fold_classes f env acc = MapX.fold f env.classes acc
+
 let cl_extract env =
   if Options.get_bottom_classes ()
   then
@@ -706,13 +708,13 @@ module Env = struct
             end
             else if X.equal g2 gx
             then (* compose *)
-              begin
+            begin
               Debug.compose p v g d;
               let ex = Ex.union ex_d2 (Ex.union dep_rl dep) in
               { env with ac_rs = RS.add_rule (g, d2, ex) env.ac_rs }
             end
             else (* collapse *)
-              begin
+            begin
               Debug.collapse g2 d2;
               let ex = Ex.union (Ex.union ex_g2 ex_d2) (Ex.union dep_rl dep) in
               Queue.push (g2, d2, ex) eqs;
@@ -859,6 +861,25 @@ let rec ac_x eqs env tch =
     let env, tch = List.fold_left (ac_solve eqs dep) (env, tch) sbs in
     if Options.get_debug_uf () then Debug.all env;
     ac_x eqs env tch
+
+let check_distinct_args env t1 t2 ex =
+  let r1 = ME.find t1 env.make in
+  let r2 = ME.find t2 env.make in
+  let rr1, _ = Env.find_or_normal_form env r1 in
+  let rr2, _ = Env.find_or_normal_form env r2 in
+  if not (X.equal r1 rr1 && X.equal r2 rr2)
+  then
+    match MapX.find_opt rr1 env.neqs with
+    | None -> ()
+    | Some m ->
+      MapL.iter
+        (fun d ex_d ->
+          match LX.view d with
+          | Xliteral.Distinct (false, l)
+            when List.exists (X.equal r1) l && List.exists (X.equal r2) l ->
+            raise (Ex.Inconsistent (Ex.union ex ex_d, cl_extract env))
+          | _ -> ())
+        m
 
 let union env r1 r2 dep =
   Options.tool_req 3 "TR-UFX-Union";
@@ -1109,11 +1130,21 @@ let model_repr_of_term t env mrepr =
       match X.to_model_term rep with
       | Some v -> v, ME.add t v mrepr
       | None -> (
-        (* The representative can be an uninterpreted name whose class contains
-           a model term (e.g. a constant array): [X.assign_value] does not
-           assign a value to such classes. *)
-        let cl = try MapX.find rep env.classes with Not_found -> SE.empty in
-        match SE.find_first_opt E.is_model_term cl with
+        (* Replace the leaves of [rep] by the model terms of their classes (e.g.
+           array values, see [Arrays_rel.case_split]). [E.is_model_term] is not
+           monotonic, hence no [SE.find_first_opt]. *)
+        let rep =
+          List.fold_left
+            (fun acc l ->
+              let cl =
+                try MapX.find l env.classes with Not_found -> SE.empty
+              in
+              match List.find_opt E.is_model_term (SE.elements cl) with
+              | Some v -> X.subst l (fst (X.make v)) acc
+              | None -> acc)
+            rep (X.leaves rep)
+        in
+        match X.to_model_term rep with
         | Some v -> v, ME.add t v mrepr
         | None ->
           (* [X.to_model_term] cannot fail on constant semantic values. *)
@@ -1215,7 +1246,7 @@ let compute_concrete_model_of_val cache =
           store_array_select a i ret_rep;
           mdl, mrepr
         | _ -> acc
-      end
+        end
       | Sy.Name { hs = id; _ }, _, _ ->
         ModelMap.(add (id, arg_tys, ty) arg_vals ret_rep mdl), mrepr
       | _ ->

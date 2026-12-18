@@ -571,9 +571,7 @@ let pick_domain ~for_model uf =
 let split_domain ~for_model env uf =
   let* cd, r, c = pick_domain ~for_model uf in
   if for_model || can_split env (Numbers.Q.from_int cd)
-  then
-    let eq, _ = Option.get @@ build_constr_eq r c in
-    Some eq
+  then Some (LR.mkv_builtin true (Sy.IsConstr c) [r])
   else None
 
 let next_case_split ~for_model env uf =
