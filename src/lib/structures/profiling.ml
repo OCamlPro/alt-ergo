@@ -67,7 +67,7 @@ type t =
     timers : Timers.t
   }
 
-type mode =
+type mode = Options.profiling_mode =
   | Stats
   | Timers
   | CallTree
@@ -767,6 +767,7 @@ let print_statistics fmt =
 let () = register_int_stat "steps" (fun () -> Steps.get_steps ())
 
 let init () =
+  mode := Options.get_profiling_mode ();
   let state = Lazy.force state in
   state.decisions <- 0;
   state.assumes <- 0;

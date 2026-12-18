@@ -79,6 +79,8 @@
  - Model generation is automatically enabled when using optimisation features
    (#1486)
 
+ - New option `--profiling-mode` to set the default profiling mode (#1515)
+
 ### Reasoning
 
  - Improved reasoning for `distinct` literals (#1380, #1411, #1410, #1412)
