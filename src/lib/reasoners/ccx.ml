@@ -512,6 +512,13 @@ module Main : S = struct
       Debug.facts facts "equalities";
       let e = Q.pop facts.equas in
       Q.push e facts.ineqs;
+      (match e with
+      | LTerm a, ex, _ -> (
+        match E.lit_view a with
+        | E.Eq (t1, t2) when Uf.mem env.uf t1 && Uf.mem env.uf t2 ->
+          Uf.check_distinct_args env.uf t1 t2 ex
+        | _ -> ())
+      | LSem _, _, _ -> ());
       (*XXX also added in touched by congruence_closure*)
       let env, (sa, _, ex, _) = semantic_view env e facts in
       Debug.assume_literal sa;
