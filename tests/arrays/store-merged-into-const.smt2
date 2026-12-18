@@ -1,0 +1,13 @@
+(set-logic ALL)
+(declare-const a0 (Array Int Bool))
+(declare-const a2 (Array Int Bool))
+(declare-const k Bool)
+(declare-const j Bool)
+(declare-fun f ((Array Int Bool)) Int)
+(assert (distinct (f a2) (f a0)))
+(assert (= a2 ((as ae.const (Array Int Bool)) j)))
+(assert
+  (= a0 (store (store ((as ae.const (Array Int Bool)) k) 1 false) 0 false)))
+(assert (not j))
+(assert (not k))
+(check-sat)

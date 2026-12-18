@@ -126,8 +126,8 @@ module Domain = struct
       (* Values that have been merged with others, to check again (see
          [check_merged_values]). *)
       merged_consts : X.Set.t;
-      (* Constant arrays whose constant is new or has been merged with another
-         value, to check again (see [check_merged_consts]). *)
+      (* Constant arrays whose constant or edges are new, to check again (see
+         [check_merged_consts]). *)
       split_todo : LX.Set.t;
       (* Case splits whose indices have been merged with others. *)
       eqs : (X.r * X.r * Ex.t) list;
@@ -349,6 +349,12 @@ module Domain = struct
           add_edge nrr i b (Ex.union ex e) t)
         redges
         { t with edges = X.Map.remove rr t.edges }
+    in
+    (* The edges of [rr] are checked again if [nrr] is a constant array. *)
+    let t =
+      if X.Map.mem nrr t.consts && not (X.Map.is_empty redges)
+      then { t with merged_consts = X.Set.add nrr t.merged_consts }
+      else t
     in
     (* Something has to be propagated only if one side has values and the other
        side has edges. *)
@@ -802,9 +808,9 @@ let check_merged_values uf env (dom : Domain.t) =
   in
   env, dom
 
-(* The edges [a --i-- b] of the constant arrays [b] whose constant is new or has
-   been merged with another value are checked again: [a[i]] may now be equal to
-   the constant of [b] (see [check_edge]). *)
+(* The edges [a --i-- b] of the constant arrays [b] whose constant or edges are
+   new are checked again: [a[i]] may now be equal to the constant of [b] (see
+   [check_edge]). *)
 let check_merged_consts uf env (dom : Domain.t) =
   let check b acc =
     let b, _ = Uf.find_r uf b in
