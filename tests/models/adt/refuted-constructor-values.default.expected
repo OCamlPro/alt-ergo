@@ -1,0 +1,15 @@
+
+unknown
+(
+  (define-fun t1 () T (C 8))
+  (define-fun t2 () T (C 7))
+  (define-fun t3 () T (C 6))
+  (define-fun t4 () T (A true))
+  (define-fun t5 () T (A false))
+  (define-fun f ((arg_0 T)) Int
+   (ite (= arg_0 (C 8))
+    0
+    (ite (= arg_0 (C 7))
+     (- 1)
+     (ite (= arg_0 (C 6)) (- 2) (ite (= arg_0 (A true)) (- 3) (- 4))))))
+)

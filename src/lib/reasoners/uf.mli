@@ -134,6 +134,13 @@ val domains : t -> GlobalDomains.t
 
 val set_domains : t -> GlobalDomains.t -> t
 
+val check_distinct_args : t -> Expr.t -> Expr.t -> Explanation.t -> unit
+(** [check_distinct_args env t1 t2 ex] checks the equality [t1 = t2], explained
+    by [ex], against the disequalities whose arguments include [t1] and [t2]. If
+    there is one, raises [Inconsistent] with [ex] and the explanation of this
+    disequality. Unlike the conflict found by [union], this explanation does not
+    include the equalities between [t1], [t2] and their representatives. *)
+
 val union : t -> r -> r -> Explanation.t -> t * r list
 (** [union uf r1 r2 ex] records the equality [r1 = r2] with explanation [ex],
     merging the corresponding equivalence classes.

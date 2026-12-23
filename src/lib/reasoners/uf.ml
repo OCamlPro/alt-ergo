@@ -860,6 +860,25 @@ let rec ac_x eqs env tch =
     if Options.get_debug_uf () then Debug.all env;
     ac_x eqs env tch
 
+let check_distinct_args env t1 t2 ex =
+  let r1 = ME.find t1 env.make in
+  let r2 = ME.find t2 env.make in
+  let rr1, _ = Env.find_or_normal_form env r1 in
+  let rr2, _ = Env.find_or_normal_form env r2 in
+  if not (X.equal r1 rr1 && X.equal r2 rr2)
+  then
+    match MapX.find_opt rr1 env.neqs with
+    | None -> ()
+    | Some m ->
+      MapL.iter
+        (fun d ex_d ->
+          match LX.view d with
+          | Xliteral.Distinct (false, l)
+            when List.exists (X.equal r1) l && List.exists (X.equal r2) l ->
+            raise (Ex.Inconsistent (Ex.union ex ex_d, cl_extract env))
+          | _ -> ())
+        m
+
 let union env r1 r2 dep =
   Options.tool_req 3 "TR-UFX-Union";
   let equations = Queue.create () in
