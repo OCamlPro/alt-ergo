@@ -174,6 +174,10 @@ val class_of : t -> Expr.t -> Expr.Set.t
 
 val rclass_of : t -> r -> Expr.Set.t
 
+val fold_classes : (r -> Expr.Set.t -> 'a -> 'a) -> t -> 'a -> 'a
+(** [fold_classes f uf acc] folds [f] over the representatives of [uf] and the
+    terms of their classes. *)
+
 val cl_extract : t -> Expr.Set.t list
 
 val print : t -> unit
@@ -189,15 +193,8 @@ val assign_next : t -> (r Xliteral.view * bool * Th_util.lit_origin) list * t
 (** {2 Counterexample function} *)
 
 val extract_concrete_model :
-  prop_model:Expr.Set.t ->
-  defaults:(Id.typed * Expr.t) list ->
-  array_defaults:((r -> Expr.t) -> r list -> r -> Expr.t option) ->
-  t ->
-  Models.t
-(** Compute a counterexample using the Uf environment.
-    [array_defaults value arrays r] is the default value of the array [r] of
-    [arrays], where [value] gives the model terms of the classes (see
-    [Arrays_rel.model_defaults]). *)
+  prop_model:Expr.Set.t -> defaults:(Id.typed * Expr.t) list -> t -> Models.t
+(** Compute a counterexample using the Uf environment *)
 
 val save_cache : unit -> unit
 (** saves the module's cache *)

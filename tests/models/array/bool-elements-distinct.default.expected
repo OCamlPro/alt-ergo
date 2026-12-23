@@ -1,0 +1,12 @@
+
+unknown
+(
+  (define-fun a () (Array Int Bool) ((as const (Array Int Bool)) false))
+  (define-fun b () (Array Int Bool)
+   (store ((as const (Array Int Bool)) true) (- 1) false))
+  (define-fun c () (Array Int Bool) ((as const (Array Int Bool)) true))
+  (define-fun f ((arg_0 (Array Int Bool))) Int
+   (ite (= arg_0 (store ((as const (Array Int Bool)) true) (- 1) false))
+    1
+    (ite (= arg_0 ((as const (Array Int Bool)) false)) 0 2)))
+)

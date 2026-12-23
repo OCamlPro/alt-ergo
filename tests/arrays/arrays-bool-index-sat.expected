@@ -2,6 +2,6 @@
 unknown
 (
   (define-fun a () (Array Bool Int)
-   (store ((as const (Array Bool Int)) 3) true 2))
+   (store ((as const (Array Bool Int)) 2) false 1))
   (define-fun k () Bool true)
 )

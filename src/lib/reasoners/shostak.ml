@@ -563,6 +563,9 @@ end = struct
             | [] -> Some (Expr.faux, true))
           (* true <-> make a case split *)
         end
+      | _, Ty.Tfarray _ ->
+        (* The arrays are given their values by [Arrays_rel.case_split]. *)
+        None
       | Term t, ty ->
         (* case disable_adts() handled here *)
         if
