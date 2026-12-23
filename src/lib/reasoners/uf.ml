@@ -215,6 +215,8 @@ let terms_of_distinct env l =
     distrib lt
   | _ -> assert false
 
+let fold_classes f env acc = MapX.fold f env.classes acc
+
 let cl_extract env =
   if Options.get_bottom_classes ()
   then
@@ -1114,29 +1116,75 @@ let reinit_cache () = LX.reinit_cache ()
 (*                      Model generation functions                          *)
 (****************************************************************************)
 
-let model_repr_of_term t env mrepr =
+let rec model_repr_of_term t env mrepr =
   if E.is_model_term t
   then t, mrepr
   else
     try ME.find t mrepr, mrepr
-    with Not_found -> (
+    with Not_found ->
       let mk = try ME.find t env.make with Not_found -> assert false in
       let rep, _ = try MapX.find mk env.repr with Not_found -> assert false in
+      let class_of r =
+        try MapX.find r env.classes with Not_found -> SE.empty
+      in
       (* We call this function during the model generation only. At this time,
-         we are sure that class representatives are constant semantic values, or
-         uninterpreted names. *)
-      match X.to_model_term rep with
-      | Some v -> v, ME.add t v mrepr
-      | None -> (
-        (* The representative can be an uninterpreted name whose class contains
-           a model term (e.g. a constant array): [X.assign_value] does not
-           assign a value to such classes. *)
-        let cl = try MapX.find rep env.classes with Not_found -> SE.empty in
-        match SE.find_first_opt E.is_model_term cl with
-        | Some v -> v, ME.add t v mrepr
-        | None ->
-          (* [X.to_model_term] cannot fail on constant semantic values. *)
-          assert false))
+         we are sure that class representatives are constant semantic values,
+         uninterpreted names, or the arrays whose classes contain their model
+         values (see [Arrays_rel.case_split]). *)
+      let v, mrepr =
+        match X.to_model_term rep with
+        | Some v -> v, mrepr
+        | None -> (
+          match List.find_opt is_array_value (SE.elements (class_of rep)) with
+          | Some a -> array_value a env mrepr
+          | None -> (
+            (* Replace the leaves of [rep] by their model values. *)
+            let rep, mrepr =
+              List.fold_left
+                (fun (acc, mrepr) l ->
+                  match SE.min_elt_opt (class_of l) with
+                  | Some u when not (X.equal l rep) ->
+                    let v, mrepr = model_repr_of_term u env mrepr in
+                    X.subst l (fst (X.make v)) acc, mrepr
+                  | _ -> acc, mrepr)
+                (rep, mrepr) (X.leaves rep)
+            in
+            match X.to_model_term rep with
+            | Some v -> v, mrepr
+            | None ->
+              (* [X.to_model_term] cannot fail on constant semantic values. *)
+              assert false))
+      in
+      v, ME.add t v mrepr
+
+(* The model value of the array [(store ... (const d) k v ...)], without the
+   stores that are overwritten or that store [d]. *)
+and array_value a env mrepr =
+  let rec stores a acc mrepr =
+    match E.term_view a with
+    | { f = Sy.Op Sy.Store; xs = [b; k; v]; _ } ->
+      let k, mrepr = model_repr_of_term k env mrepr in
+      let v, mrepr = model_repr_of_term v env mrepr in
+      let acc =
+        if My_list.mem_assoc E.equal k acc then acc else (k, v) :: acc
+      in
+      stores b acc mrepr
+    | { f = Sy.Op Sy.Const_array; xs = [d]; ty; _ } ->
+      let d, mrepr = model_repr_of_term d env mrepr in
+      ( List.fold_left
+          (fun t (k, v) -> if E.equal v d then t else E.ArraysEx.store t k v)
+          (E.ArraysEx.const ty d)
+          (List.sort (fun (k1, _) (k2, _) -> E.compare k1 k2) acc),
+        mrepr )
+    | _ -> assert false
+  in
+  stores a [] mrepr
+
+and is_array_value a =
+  match E.term_view a with
+  | { f = Sy.Op Sy.Store; xs = [b; _; _]; _ } -> is_array_value b
+  | { f = Sy.Op Sy.Const_array; _ } -> true
+  | _ -> false
 
 (* A map of expressions to terms, ordered by depth first, and then by
    [Expr.compare] for expressions with same depth. This structure will be used
@@ -1171,135 +1219,56 @@ let terms env =
         MED.add t r terms, suspicious)
     env.make (MED.empty, false)
 
-(* Helper functions used by the caches during the computation of the model. *)
-module Cache = struct
-  let store_array_get arrays_cache (t : E.t) (i : E.t) (v : E.t) =
-    match E.Tbl.find arrays_cache t with
-    | exception Not_found ->
-      let values = E.Tbl.create 17 in
-      E.Tbl.add values i v;
-      E.Tbl.add arrays_cache t values
-    | values -> E.Tbl.replace values i v
-end
-
-type cache =
-  { array_selects : Expr.t E.Tbl.t E.Tbl.t
-        (** Stores all the get accesses to array names. *)
-  }
-
 let is_destructor = function Sy.Op (Destruct _) -> true | _ -> false
 
-(* The environment of the union-find contains almost a first-order model. There
-   are two situations that require some computations to retrieve an appropriate
-   model value: - As our array theory has no semantic values, there are no value
-   which represents an array in the union-find environment. Instead, the
-   union-find stores the collection of all the access to the array. This
-   function retrieves all these accesses in order to build an expression which
-   defines the approriate array. - If the problem involves declared terms whose
-   the type is abstract, Alt-Ergo cannot produces a constant value for them.
-   This function creates a new abstract value in this case. *)
-let compute_concrete_model_of_val cache =
-  let store_array_select = Cache.store_array_get cache.array_selects in
-  fun env t ((mdl, mrepr) as acc) ->
-    let { E.f; xs; ty; _ } = E.term_view t in
-    (* TODO: We have to filter out destructors here as we don't consider pending
-       destructors as solvable theory symbols of the ADT theory. We should check
-       if these symbols can be defined as solvable to remove this particular
-       case here. *)
-    if
-      X.is_solvable_theory_symbol f
-      || is_destructor f || Sy.is_internal f || E.equal t E.vrai
-      || E.equal t E.faux
-    then
-      (* These terms are built-in interpreted ones and we don't have to produce
-         a definition for them. *)
-      acc
-    else begin
-      let arg_vals, arg_tys, mrepr =
-        List.fold_left
-          (fun (arg_vals, arg_tys, mrepr) arg ->
-            let rep_arg, mrepr = model_repr_of_term arg env mrepr in
-            rep_arg :: arg_vals, Expr.type_info arg :: arg_tys, mrepr)
-          ([], [], mrepr) (List.rev xs)
-      in
-      let ret_rep, mrepr = model_repr_of_term t env mrepr in
-      match f, arg_vals, ty with
-      | Sy.Op (Sy.Store | Sy.Const_array), _, _ -> acc
-      | Sy.Op Sy.Select, [a; i], _ -> begin
-        let a, mrepr = model_repr_of_term a env mrepr in
-        let i, mrepr = model_repr_of_term i env mrepr in
-        let E.{ f = fa; _ } = E.term_view a in
-        match fa with
-        | Sy.Name _ ->
-          store_array_select a i ret_rep;
-          mdl, mrepr
-        | _ -> acc
-      end
-      | Sy.Name { hs = id; _ }, _, _ ->
-        ModelMap.(add (id, arg_tys, ty) arg_vals ret_rep mdl), mrepr
-      | _ ->
-        Printer.print_err
-          "Expect a uninterpreted term declared by the user, got %a" E.print t;
-        assert false
-    end
-
-let extract_concrete_model cache =
-  let compute_concrete_model_of_val = compute_concrete_model_of_val cache in
-  fun ~prop_model ~defaults env ->
-    let terms, suspicious = terms env in
-    let model, mrepr =
+(* The environment of the union-find contains a first-order model: the classes
+   of the arrays contain their model values (see [Arrays_rel.case_split]). *)
+let compute_concrete_model_of_val env t ((mdl, mrepr) as acc) =
+  let { E.f; xs; ty; _ } = E.term_view t in
+  (* TODO: We have to filter out destructors here as we don't consider pending
+     destructors as solvable theory symbols of the ADT theory. We should check
+     if these symbols can be defined as solvable to remove this particular case
+     here. *)
+  if
+    X.is_solvable_theory_symbol f
+    || is_destructor f || Sy.is_internal f || E.equal t E.vrai
+    || E.equal t E.faux
+  then
+    (* These terms are built-in interpreted ones and we don't have to produce a
+       definition for them. *)
+    acc
+  else begin
+    let arg_vals, arg_tys, mrepr =
       List.fold_left
-        (fun (model, mrepr) (sy, fresh_t) ->
-          let v, mrepr = model_repr_of_term fresh_t env mrepr in
-          ModelMap.add_free_defval sy v model, mrepr)
-        (ModelMap.empty ~suspicious, ME.empty)
-        defaults
+        (fun (arg_vals, arg_tys, mrepr) arg ->
+          let rep_arg, mrepr = model_repr_of_term arg env mrepr in
+          rep_arg :: arg_vals, Expr.type_info arg :: arg_tys, mrepr)
+        ([], [], mrepr) (List.rev xs)
     in
-    let model, mrepr =
-      MED.fold
-        (fun t _mk acc -> compute_concrete_model_of_val env t acc)
-        terms (model, mrepr)
-    in
-    let model =
-      E.Tbl.fold
-        (fun t vals mdl ->
-          (* We produce a fresh identifiant for abstract value in order to
-             prevent any capture. *)
-          assert (E.is_model_term t);
-          let ty = Expr.type_info t in
-          let arr_val =
-            E.Tbl.fold
-              (fun i v arr_val -> Expr.ArraysEx.store arr_val i v)
-              vals t
-          in
-          let id, is_user =
-            let Expr.{ f; _ } = Expr.term_view t in
-            match f with
-            | Sy.Name { hs; ns = User; _ } -> hs, true
-            | Sy.Name { hs; _ } -> hs, false
-            | _ ->
-              (* Excluded in [compute_concrete_model_of_val] *)
-              assert false
-          in
-          let mdl =
-            if is_user
-            then ModelMap.add (id, [], ty) [] arr_val mdl
-            else
-              (* Internal identifiers can occur here if we need to generate a
-                 model term for an embedded array but this array isn't itself
-                 declared by the user -- see the [embedded-array] test . *)
-              mdl
-          in
-          (* We need to update the model [mdl] in order to substitute all the
-             occurrences of the array identifier [id] by an appropriate model
-             term. This cannot be performed while computing the model with
-             `compute_concrete_model_of_val` because we need to first iterate on
-             all the union-find environment to collect array values. *)
-          ModelMap.subst id arr_val mdl)
-        cache.array_selects model
-    in
-    { Models.propositional = prop_model; model; term_values = mrepr }
+    let ret_rep, mrepr = model_repr_of_term t env mrepr in
+    match f, arg_vals, ty with
+    | Sy.Op (Sy.Select | Sy.Store | Sy.Const_array), _, _ -> acc
+    | Sy.Name { hs = id; _ }, _, _ ->
+      ModelMap.(add (id, arg_tys, ty) arg_vals ret_rep mdl), mrepr
+    | _ ->
+      Printer.print_err
+        "Expect a uninterpreted term declared by the user, got %a" E.print t;
+      assert false
+  end
 
-let extract_concrete_model ~prop_model ~defaults =
-  let cache : cache = { array_selects = E.Tbl.create 17 } in
-  fun env -> extract_concrete_model cache ~prop_model ~defaults env
+let extract_concrete_model ~prop_model ~defaults env =
+  let terms, suspicious = terms env in
+  let model, mrepr =
+    List.fold_left
+      (fun (model, mrepr) (sy, fresh_t) ->
+        let v, mrepr = model_repr_of_term fresh_t env mrepr in
+        ModelMap.add_free_defval sy v model, mrepr)
+      (ModelMap.empty ~suspicious, ME.empty)
+      defaults
+  in
+  let model, mrepr =
+    MED.fold
+      (fun t _mk acc -> compute_concrete_model_of_val env t acc)
+      terms (model, mrepr)
+  in
+  { Models.propositional = prop_model; model; term_values = mrepr }

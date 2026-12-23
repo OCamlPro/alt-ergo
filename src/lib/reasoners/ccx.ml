@@ -654,6 +654,28 @@ module Main : S = struct
       (* TODO: Try to not to modify uf in the future. It's currently done only
          to add fresh terms in UF to avoid loops. *)
       l, { env with uf }
+    | _ when for_model ->
+      (* The model values of arrays chosen by [Arrays_rel] are new terms. They
+         are added before the case splits are assumed so that the theories,
+         [Arrays_rel] included, see them. *)
+      let facts = empty_facts () in
+      let is_array r =
+        match X.type_info r with Ty.Tfarray _ -> true | _ -> false
+      in
+      let add env r =
+        match X.term_extract r with
+        | Some t, _ -> fst (add_term env facts t Ex.empty)
+        | None, _ -> env
+      in
+      let env =
+        List.fold_left
+          (fun env (a, _, _) ->
+            match a with
+            | Xliteral.Eq (r1, r2) when is_array r1 -> add (add env r1) r2
+            | _ -> env)
+          env cs
+      in
+      cs, fst (assume_literals env [] facts)
     | _ -> cs, env
 
   let optimizing_objective env o =

@@ -174,6 +174,10 @@ val class_of : t -> Expr.t -> Expr.Set.t
 
 val rclass_of : t -> r -> Expr.Set.t
 
+val fold_classes : (r -> Expr.Set.t -> 'a -> 'a) -> t -> 'a -> 'a
+(** [fold_classes f uf acc] folds [f] over the representatives of [uf] and the
+    terms of their classes. *)
+
 val cl_extract : t -> Expr.Set.t list
 
 val print : t -> unit

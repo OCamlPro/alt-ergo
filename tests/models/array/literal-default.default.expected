@@ -1,0 +1,12 @@
+
+unknown
+(
+  (define-fun i () Int 0)
+  (define-fun a () (Array Int Int) ((as const (Array Int Int)) 3))
+  (define-fun b () (Array Int Real) ((as const (Array Int Real)) 2.0))
+  (define-fun c () (Array Int Bool) ((as const (Array Int Bool)) true))
+  (define-fun d () (Array Int (_ BitVec 4))
+   ((as const (Array Int (_ BitVec 4))) #xf))
+  (define-fun e () (Array Int (Array Int Int))
+   ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 5)))
+)
